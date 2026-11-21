@@ -44,6 +44,75 @@ Endpoints locais, disponíveis apenas no servidor da Curadoria:
 - `POST /api/assistant/compare`: executa os dois modelos com os mesmos artefatos e retorna uma lista adequada para tabela.
 - `GET /api/assistant/runs`: recupera as execuções persistidas por imagem e revisor.
 
+## Extração em lote de relatórios
+
+Relatórios textuais podem ser processados em lote pelo script
+`scripts/extract_renal_reports.py`. Cada arquivo `.txt`, `.md`, `.json` ou `.csv`
+é preservado em `original_text` e gera um registro JSONL com campos clínicos,
+trechos de evidência, confiança, avisos e `review_status="pendente"`.
+
+O vocabulário estruturado inclui diagnóstico principal, DRC, fibrose/IFTA,
+ecogenicidade cortical, espessura cortical, hidronefrose, cálculo, cisto,
+massa, obstrução e medidas como eGFR e creatinina. A extração não aprova nem
+infere diagnóstico automaticamente.
+
+```bash
+python scripts/extract_renal_reports.py \
+  --input-dir dados/relatorios \
+  --output resultados/relatorios_extractions.jsonl \
+  --provider local
+```
+
+O provedor `cloud` exige ainda `--consent-external-processing` e só deve ser
+usado depois de confirmar a governança e a anonimização dos relatórios.
+
+Os provedores disponíveis são `local` (vLLM), `cloud` (provedor externo com
+consentimento) e `lexical` (baseline determinístico). Para comparar a saída da
+IA com uma cópia revisada manualmente, use:
+
+```bash
+python scripts/compare_report_extractions.py \
+  --ai resultados/relatorios_extractions.jsonl \
+  --manual resultados/relatorios_revisados.jsonl \
+  --output resultados/relatorios_agreement.json
+```
+
+## Resumo diagnóstico na Curadoria Web
+
+Quando o JSONL de extrações está em
+`resultados/relatorios_extractions.jsonl`, a Curadoria Web o carrega
+automaticamente e apresenta, no painel lateral, somente a impressão principal,
+achados renais relevantes, eGFR/creatinina, fonte, status, evidência e confiança
+da extração. As métricas de segmentação continuam separadas no painel técnico.
+
+Para usar outro arquivo:
+
+```bash
+python curadoria_web/app.py \
+  --report-extractions resultados/relatorios_extractions.jsonl
+```
+
+O painel também procura `manifest_enriched.csv` do MONAI para associar
+`primary_diagnosis` à imagem quando não há um relatório textual correspondente.
+Esse valor é exibido como metadado MONAI, sem ser tratado como diagnóstico
+confirmado. Medidas de ecogenicidade são mostradas separadamente como evidência
+quantitativa da imagem.
+
+## Metadados MONAI
+
+O script `engenharia_dataset/enrich_monai_manifest.py` junta os metadados por
+`study_ref` ao manifesto PNG sem sobrescrever o manifesto original:
+
+```bash
+python engenharia_dataset/enrich_monai_manifest.py \
+  --input dataset_aumentado/fontes/external_data/processed/monai_renal_png/manifest.csv \
+  --metadata-root dataset_aumentado/fontes/external_data/processed/monai_renal_png/metadata \
+  --output dataset_aumentado/fontes/external_data/processed/monai_renal_png/manifest_enriched.csv
+```
+
+Os campos são metadados de pesquisa e rótulos fracos; `primary_diagnosis` não
+substitui uma referência clínica ou histopatológica independente.
+
 O campo `visual_mode` aceita `capsule` e `full`. Ambos recebem uma sobreposição visual da imagem com as máscaras de rim, córtex, medula e CEC. No modo `capsule`, a sobreposição é recortada pelo `capsule_bbox`; no modo `full`, a imagem completa preserva referências anatômicas externas. O modo externo exige `consent_external_processing=true` e o revisor é obrigatório.
 
 Cada execução é registrada em `assistant_runs`. A resposta só entra na observação curatorial quando o especialista a copia para o formulário e salva a revisão; o `assistant_run_id` fica associado ao registro aprovado. A sugestão continua sendo uma evidência de pesquisa, nunca aprovação ou diagnóstico automático.

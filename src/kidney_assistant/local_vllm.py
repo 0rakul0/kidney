@@ -11,7 +11,7 @@ import os
 from io import BytesIO
 from pydantic import ValidationError
 from PIL import Image
-from .schemas import LLMNoteProposal, LunaNoteProposal, ChatResponse
+from .schemas import LLMNoteProposal, LunaNoteProposal, ChatResponse, ReportAIOutput
 
 DEFAULT_MODEL = 'Qwen/Qwen2.5-VL-3B-Instruct-AWQ'
 MODEL = os.getenv('VLLM_MODEL', DEFAULT_MODEL)
@@ -142,6 +142,35 @@ def suggest_note(original: str, findings: list[dict]) -> dict:
     except ValidationError as exc:
         raise RuntimeError('JSON fora do schema; revisao humana necessaria') from exc
     return LunaNoteProposal(**parsed.model_dump(), model=MODEL, approved=False).model_dump()
+
+
+def extract_report(original: str) -> dict:
+    """Extract explicit report fields into the auditable report schema."""
+    payload = {'relatorio_original': original}
+    instructions = (
+        SYSTEM
+        + ' Leia o relatorio e preencha somente informacoes explicitamente escritas. '
+        'Nao transforme um achado em diagnostico. Preserve negacoes, suspeitas, '
+        'lateralidade, unidades e trechos de evidencia. Para campos ausentes, use '
+        'status nao_mencionado. Retorne somente JSON conforme o schema.'
+    )
+    result = _client().chat.completions.create(
+        model=MODEL,
+        messages=[
+            {'role': 'system', 'content': instructions},
+            {'role': 'user', 'content': json.dumps(payload, ensure_ascii=False)},
+        ],
+        temperature=0,
+        max_tokens=max(512, MAX_OUTPUT_TOKENS),
+        extra_body={'structured_outputs': {'json': ReportAIOutput.model_json_schema()}},
+    )
+    content = _message_text(result.choices[0].message)
+    if not content:
+        raise RuntimeError('Resposta vazia do vLLM')
+    try:
+        return ReportAIOutput.model_validate_json(content).model_dump()
+    except ValidationError as exc:
+        raise RuntimeError('JSON de relatorio fora do schema; revisao humana necessaria') from exc
 
 
 def ask_about_session(question: str, evidence: dict, image: bytes | None = None,

@@ -67,7 +67,16 @@ def find_renal_candidates(meta_json_path):
                     "archive_url": f"{HOST}/archives/per-study/{ref}.zip",
                     "description": ref,
                     "sex": demo.get("sex") or demo.get("Sex") or "",
-                    "age": demo.get("age") or demo.get("Age") or "",
+                    # MONAI stores age under exam.AgeAtExam, not demo.age.
+                    "age": exam.get("AgeAtExam") or exam.get("age") or "",
+                    "age_at_exam": exam.get("AgeAtExam") or exam.get("age") or "",
+                    "ethnicity": demo.get("Ethnicity") or "",
+                    "race": demo.get("FirstRace") or "",
+                    "is_abnormal": exam.get("IsAbnormal") or "",
+                    "primary_diagnosis": exam.get("PrimaryDiagnosis") or "",
+                    "procedure_name": exam.get("ProcedureName") or "",
+                    "smoking_status": exam.get("SmokingStatus") or "",
+                    "status": exam.get("Status") or "",
                     "exam_keys": ";".join(sorted(exam.keys()))
                     if isinstance(exam, dict)
                     else "",
@@ -109,8 +118,14 @@ def estimate_sizes(rows, sleep_seconds):
 
         results.append(
             {
+                "patient": row.get("patient", ""),
                 "ref": row["ref"],
                 "archive_url": row["archive_url"],
+                "age_at_exam": row.get("age_at_exam", row.get("age", "")),
+                "sex": row.get("sex", ""),
+                "is_abnormal": row.get("is_abnormal", ""),
+                "primary_diagnosis": row.get("primary_diagnosis", ""),
+                "procedure_name": row.get("procedure_name", ""),
                 "content_length_bytes": length,
                 "error": error,
             }
@@ -189,9 +204,15 @@ def download_size_capped_subset(size_rows, max_gb, include_processed=False):
         manifest_rows.append(
             {
                 "source": "MONAI Clinical Ultrasound Image Repository",
+                "patient": row.get("patient", ""),
                 "ref": row["ref"],
                 "archive_url": row["archive_url"],
                 "local_path": str(dest),
+                "age_at_exam": row.get("age_at_exam", row.get("age", "")),
+                "sex": row.get("sex", ""),
+                "is_abnormal": row.get("is_abnormal", ""),
+                "primary_diagnosis": row.get("primary_diagnosis", ""),
+                "procedure_name": row.get("procedure_name", ""),
                 "content_length_bytes": row["content_length_bytes"],
                 "status": status,
                 "license": "CC-BY-NC 4.0",

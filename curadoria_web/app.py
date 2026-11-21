@@ -36,7 +36,17 @@ DEFAULT_MANIFEST = (
     PROJECT_ROOT / "dataset_aumentado" / "curadoria" / "miniaturas_completas" / "manifest.csv"
 )
 DEFAULT_DATA_DIR = PROJECT_ROOT / "dataset_aumentado" / "curadoria" / "respostas"
+DEFAULT_REPORT_EXTRACTIONS = PROJECT_ROOT / "resultados" / "relatorios_extractions.jsonl"
 DATASET_MANIFEST = PROJECT_ROOT / "dataset_aumentado" / "dataset_geral" / "manifest.csv"
+MONAI_ENRICHED_MANIFEST = (
+    PROJECT_ROOT
+    / "dataset_aumentado"
+    / "fontes"
+    / "external_data"
+    / "processed"
+    / "monai_renal_png"
+    / "manifest_enriched.csv"
+)
 MEDULLA_PREDICTIONS = (
     PROJECT_ROOT
     / "results"
@@ -287,13 +297,22 @@ class MaskCorrectionService:
 
 
 class CurationStore:
-    def __init__(self, manifest_path: Path, database_path: Path, cache_dir: Path):
+    def __init__(
+        self,
+        manifest_path: Path,
+        database_path: Path,
+        cache_dir: Path,
+        report_extractions_path: Path = DEFAULT_REPORT_EXTRACTIONS,
+    ):
         self.manifest_path = manifest_path
         self.database_path = database_path
         self.cache_dir = cache_dir
+        self.report_extractions_path = report_extractions_path
         self.corrections_dir = database_path.parent / "mascaras_corrigidas"
         self.items = self._load_manifest()
         self.dataset_metadata = self._read_csv_index(DATASET_MANIFEST)
+        self.monai_metadata = self._read_monai_index(MONAI_ENRICHED_MANIFEST)
+        self.report_extractions = self._read_jsonl_index(report_extractions_path)
         self.medulla_predictions = self._read_csv_index(MEDULLA_PREDICTIONS)
         self.consensus_selected = self._read_csv_index(CONSENSUS_SELECTED)
         self.medulla_summary = self._read_json(MEDULLA_MODEL_SUMMARY)
@@ -331,6 +350,46 @@ class CurationStore:
             return {}
         with path.open("r", encoding="utf-8-sig", newline="") as handle:
             return {row["image_id"]: row for row in csv.DictReader(handle)}
+
+    @staticmethod
+    def _read_monai_index(path):
+        if not path.exists():
+            return {}
+        index = {}
+        with path.open("r", encoding="utf-8-sig", newline="") as handle:
+            for row in csv.DictReader(handle):
+                candidates = {
+                    str(row.get("image_id", "")).strip(),
+                    Path(str(row.get("output_path", "")).replace("\\", "/")).stem,
+                }
+                for candidate in candidates:
+                    if candidate:
+                        index[candidate] = row
+        return index
+
+    @staticmethod
+    def _read_jsonl_index(path):
+        if not path or not path.exists():
+            return {}
+        index = {}
+        with path.open("r", encoding="utf-8") as handle:
+            for line_number, line in enumerate(handle, start=1):
+                if not line.strip():
+                    continue
+                try:
+                    record = json.loads(line)
+                except json.JSONDecodeError:
+                    # Uma linha inválida não deve derrubar a curadoria inteira.
+                    continue
+                for candidate in (
+                    record.get("image_id", ""),
+                    record.get("report_id", ""),
+                    Path(str(record.get("source_path", ""))).stem,
+                ):
+                    candidate = str(candidate).strip()
+                    if candidate:
+                        index[candidate] = record
+        return index
 
     @staticmethod
     def _resolve_path(value):
@@ -644,6 +703,100 @@ class CurationStore:
             ).fetchall()
         return {row["image_id"]: dict(row) for row in rows}
 
+    @staticmethod
+    def _diagnostic_field(field, source, fallback_evidence=""):
+        if not isinstance(field, dict):
+            return None
+        status = str(field.get("status", "nao_mencionado"))
+        value = field.get("value")
+        if status == "nao_mencionado" and not value:
+            return None
+        return {
+            "value": value or status,
+            "status": status,
+            "laterality": field.get("laterality"),
+            "certainty": field.get("certainty", "nao_especificada"),
+            "evidence": field.get("evidence") or fallback_evidence,
+            "confidence": field.get("confidence", 0.0),
+            "source": source,
+        }
+
+    def diagnostic_summary(self, item, image_id, brightness_meter):
+        """Prepare only clinically useful evidence for the curation side panel."""
+        report = self.report_extractions.get(image_id)
+        if report is None:
+            report = self.report_extractions.get(Path(str(item.get("imagem_visual", ""))).stem)
+        monai = self.monai_metadata.get(image_id)
+        if monai is None:
+            monai = self.monai_metadata.get(Path(str(item.get("imagem_visual", ""))).stem)
+
+        fields = {}
+        measurements = {}
+        report_fields = report.get("fields", {}) if report else {}
+        for name in (
+            "diagnosis_primary",
+            "chronic_kidney_disease",
+            "fibrosis_ifta",
+            "cortical_echogenicity",
+            "cortical_thickness",
+            "hydronephrosis",
+            "calculus",
+            "cyst",
+            "mass",
+            "obstruction",
+        ):
+            extracted = self._diagnostic_field(report_fields.get(name), "relatorio")
+            if extracted:
+                fields[name] = extracted
+        for name, extracted in (report_fields.get("measurements", {}) or {}).items():
+            normalized = self._diagnostic_field(extracted, "relatorio")
+            if normalized and name in {"egfr", "creatinine"}:
+                measurements[name] = normalized
+
+        # O MONAI é fonte clínica de origem, não validação do modelo. Só é
+        # exibido quando traz diagnóstico explícito para o estudo/imagem.
+        if "diagnosis_primary" not in fields and monai and monai.get("primary_diagnosis"):
+            fields["diagnosis_primary"] = {
+                "value": monai["primary_diagnosis"],
+                "status": "presente",
+                "laterality": None,
+                "certainty": "nao_especificada",
+                "evidence": monai.get("study_description", ""),
+                "confidence": 1.0,
+                "source": "monai",
+            }
+
+        image_evidence = []
+        if brightness_meter.get("disponivel"):
+            percentage = brightness_meter.get("percentual_pares_mediana")
+            if percentage is None:
+                percentage = brightness_meter.get("percentual")
+            if percentage is not None:
+                image_evidence.append(
+                    {
+                        "name": "cortical_echogenicity",
+                        "label": "Relação córtex / CEC",
+                        "value": f"{float(percentage):.1f}% do CEC",
+                        "status": "medida",
+                        "source": "imagem",
+                        "evidence": "Medida quantitativa nas regiões de interesse; não é classificação diagnóstica.",
+                    }
+                )
+
+        return {
+            "status": report.get("review_status", "pendente") if report else "sem_relatorio",
+            "fonte_principal": "relatorio" if report else ("monai" if monai else "imagem"),
+            "relatorio_disponivel": bool(report),
+            "relatorio_id": report.get("report_id", "") if report else "",
+            "extrator": report.get("extractor", "") if report else "",
+            "campos": fields,
+            "medidas": measurements,
+            "evidencias_imagem": image_evidence,
+            "avisos": [
+                "Achados extraídos para revisão humana; não representam diagnóstico automático."
+            ],
+        }
+
     def get_item(self, image_id, reviewer="", model=DEFAULT_INTRARENAL_MODEL):
         item = self.by_id.get(image_id)
         if item is None:
@@ -779,6 +932,7 @@ class CurationStore:
                 else {},
             },
             "medidor_brilho": brightness_meter,
+            "diagnostico": self.diagnostic_summary(item, image_id, brightness_meter),
             "image_url": f"/api/media/{image_id}/image",
             "layers": {
                 name: (
@@ -1667,6 +1821,12 @@ def parse_args():
     parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
     parser.add_argument("--database", type=Path, default=DEFAULT_DATA_DIR / "curadoria.sqlite3")
     parser.add_argument("--cache-dir", type=Path, default=DEFAULT_DATA_DIR / "overlay_cache")
+    parser.add_argument(
+        "--report-extractions",
+        type=Path,
+        default=DEFAULT_REPORT_EXTRACTIONS,
+        help="JSONL produzido por scripts/extract_renal_reports.py.",
+    )
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8765)
     return parser.parse_args()
@@ -1674,7 +1834,12 @@ def parse_args():
 
 def main():
     args = parse_args()
-    store = CurationStore(args.manifest, args.database, args.cache_dir)
+    store = CurationStore(
+        args.manifest,
+        args.database,
+        args.cache_dir,
+        args.report_extractions,
+    )
     CurationHandler.store = store
     CurationHandler.inference = InferenceService(
         PROJECT_ROOT,

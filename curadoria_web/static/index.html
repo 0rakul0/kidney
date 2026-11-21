@@ -220,6 +220,28 @@
             <div><dt>Mascara CEC</dt><dd id="item-central">-</dd></div>
           </dl>
         </section>
+        <section class="diagnostic-panel" aria-labelledby="diagnostic-title">
+          <div class="section-title">
+            <h2 id="diagnostic-title">Resumo diagnóstico</h2>
+            <span id="diagnostic-review-status" class="diagnostic-status">Sem relatório</span>
+          </div>
+          <p class="diagnostic-disclaimer">Achados para revisão. A IA não fecha diagnóstico.</p>
+          <div id="diagnostic-primary" class="diagnostic-primary" hidden></div>
+          <div id="diagnostic-fields" class="diagnostic-fields"></div>
+          <div id="diagnostic-measures" class="diagnostic-measures" hidden>
+            <h3>Medidas clínicas</h3>
+            <div id="diagnostic-measures-list"></div>
+          </div>
+          <div id="diagnostic-image-evidence" class="diagnostic-image-evidence" hidden>
+            <h3>Evidência quantitativa da imagem</h3>
+            <div id="diagnostic-image-evidence-list"></div>
+          </div>
+          <details id="diagnostic-evidence-details" class="diagnostic-evidence-details" hidden>
+            <summary>Ver evidências do relatório</summary>
+            <div id="diagnostic-evidence"></div>
+          </details>
+          <p id="diagnostic-empty" class="diagnostic-empty">Nenhum achado clínico associado a este caso.</p>
+        </section>
         <section class="assistant-panel" role="dialog" aria-modal="false" aria-labelledby="assistant-title">
           <div class="section-title">
             <h2 id="assistant-title">Assistente visual</h2>

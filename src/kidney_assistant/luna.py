@@ -5,7 +5,7 @@ import os
 from typing import Any
 from dotenv import load_dotenv
 from pydantic import ValidationError
-from .schemas import LLMNoteProposal, LunaNoteProposal, ChatResponse
+from .schemas import LLMNoteProposal, LunaNoteProposal, ChatResponse, ReportAIOutput
 
 load_dotenv()
 
@@ -54,6 +54,29 @@ def suggest_note(original: str, findings: list[dict]) -> dict:
     except ValidationError as exc:
         raise RuntimeError('Formato de resposta invalido') from exc
     return LunaNoteProposal(**proposal.model_dump(), model=MODEL, approved=False).model_dump()
+
+
+def extract_report(original: str) -> dict:
+    """Extract explicit report fields; output remains pending human review."""
+    result = _client().responses.create(
+        model=MODEL,
+        instructions=(
+            SYSTEM
+            + ' Leia o relatorio e preencha somente informacoes explicitamente escritas. '
+            'Nao transforme achado em diagnostico. Preserve negacoes, suspeitas, '
+            'lateralidade, unidades e trechos exatos de evidencia. Para campos ausentes, '
+            'use status nao_mencionado. Retorne somente JSON valido conforme o schema.'
+        ),
+        input=[{'role': 'user', 'content': json.dumps(
+            {'relatorio_original': original}, ensure_ascii=False)}],
+        max_output_tokens=1600,
+        store=False,
+    )
+    try:
+        obj = json.loads(_text(result))
+        return ReportAIOutput.model_validate(obj).model_dump()
+    except (json.JSONDecodeError, ValidationError) as exc:
+        raise RuntimeError('JSON de relatorio fora do schema; revisao humana necessaria') from exc
 
 
 def ask_about_session(question: str, evidence: dict, image: bytes | None = None,

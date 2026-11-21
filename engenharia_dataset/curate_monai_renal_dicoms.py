@@ -123,7 +123,39 @@ def write_metadata_member(zip_file, member, metadata_dir):
     return output_path
 
 
-def process_dicom(zip_path, zip_file, member, output_image_dir, args):
+def read_study_metadata(zip_file, members):
+    """Read de-identified structured metadata shipped with one MONAI study."""
+    for member in members:
+        if not member.lower().endswith('.json'):
+            continue
+        try:
+            with zip_file.open(member) as source:
+                payload = json.load(io.TextIOWrapper(source, encoding='utf-8'))
+        except (OSError, ValueError, UnicodeDecodeError):
+            continue
+        if not isinstance(payload, dict):
+            continue
+        for patient, item in payload.items():
+            if not isinstance(item, dict):
+                continue
+            demo = item.get('demo', {}) or {}
+            exam = item.get('exam', {}) or {}
+            return {
+                'metadata_patient_id': patient,
+                'age_at_exam': exam.get('AgeAtExam', ''),
+                'sex': demo.get('Sex', demo.get('sex', '')),
+                'ethnicity': demo.get('Ethnicity', ''),
+                'race': demo.get('FirstRace', ''),
+                'is_abnormal': exam.get('IsAbnormal', ''),
+                'primary_diagnosis': exam.get('PrimaryDiagnosis', ''),
+                'procedure_name': exam.get('ProcedureName', ''),
+                'smoking_status': exam.get('SmokingStatus', ''),
+                'subject_status': exam.get('Status', ''),
+            }
+    return {}
+
+
+def process_dicom(zip_path, zip_file, member, output_image_dir, args, study_metadata=None):
     rows = []
 
     try:
@@ -142,6 +174,7 @@ def process_dicom(zip_path, zip_file, member, output_image_dir, args):
     )
 
     base = base_manifest_row(zip_path, member)
+    base.update(study_metadata or {})
     base.update(
         {
             "rows": getattr(ds, "Rows", ""),
@@ -229,6 +262,16 @@ def base_manifest_row(zip_path, member):
         "modality": "",
         "study_description": "",
         "series_description": "",
+        "metadata_patient_id": "",
+        "age_at_exam": "",
+        "sex": "",
+        "ethnicity": "",
+        "race": "",
+        "is_abnormal": "",
+        "primary_diagnosis": "",
+        "procedure_name": "",
+        "smoking_status": "",
+        "subject_status": "",
     }
 
 
@@ -298,13 +341,21 @@ def main():
         print(f"[{idx}/{len(zip_paths)}] {zip_path.name}")
         with zipfile.ZipFile(zip_path) as zip_file:
             members = zip_file.namelist()
+            study_metadata = read_study_metadata(zip_file, members)
             for member in members:
                 lower = member.lower()
                 if lower.endswith(".json") or lower.endswith(".csv"):
                     write_metadata_member(zip_file, member, metadata_dir / zip_path.stem)
                 elif lower.endswith(".dcm"):
                     new_rows.extend(
-                        process_dicom(zip_path, zip_file, member, output_image_dir, args)
+                        process_dicom(
+                            zip_path,
+                            zip_file,
+                            member,
+                            output_image_dir,
+                            args,
+                            study_metadata=study_metadata,
+                        )
                     )
 
     rows = existing_rows + new_rows

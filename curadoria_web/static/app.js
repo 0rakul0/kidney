@@ -197,6 +197,137 @@ function fillReview(review, available) {
     group.querySelectorAll("button").forEach((button) => { button.disabled = !exists; });
   });
 }
+const diagnosticLabels = {
+  chronic_kidney_disease: "Doença renal crônica",
+  fibrosis_ifta: "Fibrose / IFTA",
+  cortical_echogenicity: "Ecogenicidade cortical",
+  cortical_thickness: "Espessura cortical",
+  hydronephrosis: "Hidronefrose",
+  calculus: "Cálculo / litíase",
+  cyst: "Cisto",
+  mass: "Massa / tumor",
+  obstruction: "Obstrução / estenose",
+  egfr: "eGFR / TFG",
+  creatinine: "Creatinina",
+};
+const diagnosticStatusLabels = {
+  presente: "Mencionado",
+  ausente: "Ausente",
+  suspeito: "Suspeito",
+  incerto: "Incerto",
+  medida: "Medida",
+};
+const diagnosticSourceLabels = {
+  relatorio: "Relatório",
+  imagem: "Imagem",
+  monai: "MONAI",
+  revisao: "Revisor",
+};
+function diagnosticSourceLabel(source) { return diagnosticSourceLabels[source] || source || "—"; }
+function diagnosticStatusLabel(status) { return diagnosticStatusLabels[status] || status || "—"; }
+function renderDiagnosticField(name, field) {
+  const wrapper = document.createElement("div");
+  wrapper.className = `diagnostic-field status-${field.status || "incerto"}`;
+  const heading = document.createElement("div");
+  heading.className = "diagnostic-field-heading";
+  const label = document.createElement("strong");
+  label.textContent = diagnosticLabels[name] || name;
+  const value = document.createElement("span");
+  value.className = "diagnostic-field-value";
+  value.textContent = field.value || diagnosticStatusLabel(field.status);
+  heading.append(label, value);
+  const meta = document.createElement("div");
+  meta.className = "diagnostic-field-meta";
+  const status = document.createElement("span");
+  status.className = "diagnostic-badge";
+  status.textContent = diagnosticStatusLabel(field.status);
+  const source = document.createElement("span");
+  source.className = "diagnostic-source";
+  source.textContent = diagnosticSourceLabel(field.source);
+  meta.append(status, source);
+  if (field.laterality) {
+    const laterality = document.createElement("span");
+    laterality.textContent = `Lateralidade: ${field.laterality}`;
+    meta.append(laterality);
+  }
+  if (field.confidence) {
+    const confidence = document.createElement("span");
+    confidence.textContent = `Extração: ${(Number(field.confidence) * 100).toFixed(0)}%`;
+    meta.append(confidence);
+  }
+  wrapper.append(heading, meta);
+  return wrapper;
+}
+function renderDiagnosticSummary(diagnostic) {
+  const data = diagnostic || {};
+  const statusElement = $("diagnostic-review-status");
+  const status = data.status || "sem_relatorio";
+  const statusText = {
+    pendente: "Pendente de revisão",
+    revisado: "Revisado",
+    aprovado: "Aprovado",
+    rejeitado: "Rejeitado",
+    sem_relatorio: "Sem relatório",
+  }[status] || status;
+  statusElement.textContent = statusText;
+  statusElement.className = `diagnostic-status status-${status}`;
+
+  const fields = data.campos || {};
+  const measures = data.medidas || {};
+  const primary = $("diagnostic-primary");
+  primary.replaceChildren();
+  if (fields.diagnosis_primary) {
+    const title = document.createElement("span");
+    title.textContent = "Impressão principal";
+    const value = document.createElement("strong");
+    value.textContent = fields.diagnosis_primary.value || "—";
+    const source = document.createElement("small");
+    source.textContent = `${diagnosticSourceLabel(fields.diagnosis_primary.source)} · ${diagnosticStatusLabel(fields.diagnosis_primary.status)}`;
+    primary.append(title, value, source);
+    primary.hidden = false;
+  } else {
+    primary.hidden = true;
+  }
+
+  const fieldList = $("diagnostic-fields");
+  fieldList.replaceChildren();
+  Object.entries(fields)
+    .filter(([name]) => name !== "diagnosis_primary")
+    .forEach(([name, field]) => fieldList.append(renderDiagnosticField(name, field)));
+
+  const measurePanel = $("diagnostic-measures");
+  const measureList = $("diagnostic-measures-list");
+  measureList.replaceChildren();
+  Object.entries(measures).forEach(([name, field]) => measureList.append(renderDiagnosticField(name, field)));
+  measurePanel.hidden = !Object.keys(measures).length;
+
+  const imagePanel = $("diagnostic-image-evidence");
+  const imageList = $("diagnostic-image-evidence-list");
+  imageList.replaceChildren();
+  (data.evidencias_imagem || []).forEach((field) => imageList.append(renderDiagnosticField(field.name, field)));
+  imagePanel.hidden = !(data.evidencias_imagem || []).length;
+
+  const evidenceDetails = $("diagnostic-evidence-details");
+  const evidence = $("diagnostic-evidence");
+  evidence.replaceChildren();
+  Object.entries({ ...fields, ...measures }).forEach(([name, field]) => {
+    if (!field.evidence) return;
+    const item = document.createElement("p");
+    const label = document.createElement("strong");
+    label.textContent = `${diagnosticLabels[name] || name}: `;
+    item.append(label, document.createTextNode(field.evidence));
+    evidence.append(item);
+  });
+  evidenceDetails.hidden = !evidence.childElementCount;
+
+  const hasContent = Boolean(primary.textContent || fieldList.childElementCount || measureList.childElementCount || imageList.childElementCount);
+  $("diagnostic-empty").hidden = hasContent;
+  if (!hasContent) {
+    $("diagnostic-empty").textContent = data.relatorio_disponivel
+      ? "Relatório associado, mas nenhum campo diagnóstico foi extraído."
+      : "Nenhum achado clínico associado a este caso.";
+  }
+}
 function assistantMessage(text, error = false) {
   $("assistant-message").textContent = text;
   $("assistant-message").classList.toggle("error", error);
@@ -711,6 +842,7 @@ async function selectItem(imageId) {
     $("item-cortex").textContent = item.info.mascara_cortex;
     $("item-medulla").textContent = item.info.mascara_medulla;
     $("item-central").textContent = item.info.mascara_central_echo_complex;
+    renderDiagnosticSummary(item.diagnostico);
     if (item.modelo_segmentacao_interna && $("segmentation-model").value !== item.modelo_segmentacao_interna) {
       $("segmentation-model").value = item.modelo_segmentacao_interna;
       state.segmentationModel = item.modelo_segmentacao_interna;
