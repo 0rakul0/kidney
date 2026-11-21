@@ -171,6 +171,19 @@ label { display: flex; flex-direction: column; gap: 6px; color: var(--muted); fo
 .side-info dl div { flex: 1 1 calc(50% - 6px); min-width: 0; }
 .side-info h2 { font-size: 15px; margin-bottom: 12px; }
 .side-info dd { font-size: 12px; overflow-wrap: anywhere; }
+.image-metadata-panel {
+  margin: -2px 0 18px; padding: 5px 5px 15px; border-bottom: 1px solid var(--line);
+}
+.image-metadata-panel .section-title { margin-bottom: 9px; }
+.image-metadata-panel h2 { color: var(--blue); font-size: 15px; }
+.image-metadata-panel .diagnostic-source { max-width: 175px; overflow: hidden; text-overflow: ellipsis; }
+.image-metadata-list {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px 12px; margin: 0;
+}
+.image-metadata-list div { min-width: 0; }
+.image-metadata-list dt { margin-bottom: 4px; }
+.image-metadata-list dd { font-size: 11px; overflow-wrap: anywhere; }
+.image-metadata-empty { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.35; }
 .diagnostic-panel {
   margin: -2px 0 18px; padding: 5px 5px 15px; border-bottom: 1px solid var(--line);
 }

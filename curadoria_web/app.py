@@ -32,12 +32,19 @@ from assistant import AssistantAuthorizationError, AssistantService
 
 PROJECT_ROOT = Path(os.environ.get("CURATORIA_DATA_ROOT", Path(__file__).resolve().parents[1]))
 STATIC_ROOT = Path(__file__).resolve().parent / "static"
+ACTIVE_DATASET_ROOT = (
+    PROJECT_ROOT / "dataset_aumentado" / "dataset_geral_rebuilt_20261121_fast"
+)
+ACTIVE_DATASET_TAG = ACTIVE_DATASET_ROOT.name
+ACTIVE_CURATION_ROOT = (
+    PROJECT_ROOT / "dataset_aumentado" / "curadoria" / "miniaturas_rebuilt_20261121_fast"
+)
 DEFAULT_MANIFEST = (
-    PROJECT_ROOT / "dataset_aumentado" / "curadoria" / "miniaturas_completas" / "manifest.csv"
+    ACTIVE_CURATION_ROOT / "manifest.csv"
 )
 DEFAULT_DATA_DIR = PROJECT_ROOT / "dataset_aumentado" / "curadoria" / "respostas"
 DEFAULT_REPORT_EXTRACTIONS = PROJECT_ROOT / "resultados" / "relatorios_extractions.jsonl"
-DATASET_MANIFEST = PROJECT_ROOT / "dataset_aumentado" / "dataset_geral" / "manifest.csv"
+DATASET_MANIFEST = ACTIVE_DATASET_ROOT / "manifest.csv"
 MONAI_ENRICHED_MANIFEST = (
     PROJECT_ROOT
     / "dataset_aumentado"
@@ -51,7 +58,7 @@ MEDULLA_PREDICTIONS = (
     PROJECT_ROOT
     / "results"
     / "intrarenal_model3"
-    / "medulla_predictions_consensus_v1_dataset_geral"
+    / "intrarenal_unet_multiclass_predictions_dataset_geral_rebuilt_20261121_fast"
     / "manifest.csv"
 )
 MEDULLA_MODEL_SUMMARY = (
@@ -76,26 +83,38 @@ CONSENSUS_SELECTED = (
     / "selected_for_review.csv"
 )
 CORTEX_MODEL_SUMMARY = (
-    PROJECT_ROOT / "results" / "intrarenal_model3" / "cortex_roi_unet_annotator1" / "summary.json"
+    PROJECT_ROOT
+    / "results"
+    / "intrarenal_model3"
+    / f"intrarenal_multiclass_predictions_{ACTIVE_DATASET_TAG}"
+    / "summary.json"
 )
 INTRARENAL_MULTICLASS_SUMMARY = (
-    PROJECT_ROOT / "results" / "intrarenal_model3" / "intrarenal_deeplab_resnet50_multiclass_annotator1" / "summary.json"
+    PROJECT_ROOT
+    / "results"
+    / "intrarenal_model3"
+    / f"intrarenal_multiclass_predictions_{ACTIVE_DATASET_TAG}"
+    / "summary.json"
 )
 INTRARENAL_MODEL_MANIFESTS = {
     "deeplab": PROJECT_ROOT
     / "results"
     / "intrarenal_model3"
-    / "intrarenal_multiclass_predictions_dataset_geral_unet085"
+    / "intrarenal_multiclass_predictions_dataset_geral_rebuilt_20261121_fast"
     / "manifest.csv",
     "unet": PROJECT_ROOT
     / "results"
     / "intrarenal_model3"
-    / "intrarenal_unet_multiclass_predictions_dataset_geral"
+    / "intrarenal_unet_multiclass_predictions_dataset_geral_rebuilt_20261121_fast"
     / "manifest.csv",
 }
 INTRARENAL_MODEL_SUMMARIES = {
     "deeplab": INTRARENAL_MULTICLASS_SUMMARY,
-    "unet": PROJECT_ROOT / "results" / "intrarenal_model3" / "intrarenal_unet_multiclass_annotator1" / "summary.json",
+    "unet": PROJECT_ROOT
+    / "results"
+    / "intrarenal_model3"
+    / f"intrarenal_unet_multiclass_predictions_{ACTIVE_DATASET_TAG}"
+    / "summary.json",
 }
 DEFAULT_INTRARENAL_MODEL = "unet"
 STATUS_VALUES = {"pendente", "aceita", "corrigir", "rejeitada", "indisponivel"}
@@ -657,7 +676,37 @@ class CurationStore:
             )
         return bool(item["mascara_rim_visual"])
 
-    def list_items(self, reviewer="", state="todos", source="", annotation="", search="", limit=150):
+    def _report_for_item(self, item, image_id):
+        candidates = [
+            image_id,
+            Path(str(item.get("imagem_visual", "")).replace("\\", "/")).stem,
+        ]
+        for candidate in candidates:
+            if candidate in self.report_extractions:
+                return self.report_extractions[candidate]
+        return None
+
+    def has_image_metadata(self, item, image_id):
+        return self._monai_metadata_for_item(item, image_id) is not None
+
+    def has_clinical_data(self, item, image_id):
+        return self.has_image_metadata(item, image_id) or self._report_for_item(item, image_id) is not None
+
+    def has_segmentation_data(self, item, reviewer=""):
+        if self.has_kidney_mask(item, reviewer):
+            return True
+        return any(bool(item.get(field_name, "")) for field_name, _ in LAYER_FIELDS.values())
+
+    def list_items(
+        self,
+        reviewer="",
+        state="todos",
+        source="",
+        annotation="",
+        data_availability="",
+        search="",
+        limit=150,
+    ):
         reviews = self.reviews_by_image(reviewer) if reviewer else {}
         normalized_search = search.casefold().strip()
         listed = []
@@ -679,6 +728,16 @@ class CurationStore:
                 continue
             if annotation == "sem_mascara" and has_kidney_mask:
                 continue
+            has_metadata = self.has_image_metadata(item, item["image_id"])
+            has_report = self._report_for_item(item, item["image_id"]) is not None
+            has_clinical = has_metadata or has_report
+            has_segmentation = self.has_segmentation_data(item, reviewer)
+            if data_availability == "com_dados" and not has_clinical:
+                continue
+            if data_availability == "com_segmentacao" and not has_segmentation:
+                continue
+            if data_availability == "com_dados_segmentacao" and not (has_clinical and has_segmentation):
+                continue
             if normalized_search and normalized_search not in item["image_id"].casefold():
                 continue
             listed.append(
@@ -689,6 +748,10 @@ class CurationStore:
                     "sem_mascara": not has_kidney_mask,
                     "revisado": has_review,
                     "tem_cortex": bool(item["mascara_cortex_visual"]) and has_kidney_mask,
+                    "tem_metadados": has_metadata,
+                    "tem_relatorio": has_report,
+                    "tem_dados": has_clinical,
+                    "tem_segmentacao": has_segmentation,
                     "thumb_url": f"/api/media/{item['image_id']}/image",
                 }
             )
@@ -721,14 +784,49 @@ class CurationStore:
             "source": source,
         }
 
+    def _monai_metadata_for_item(self, item, image_id):
+        candidates = [
+            image_id,
+            Path(str(item.get("imagem_visual", "")).replace("\\", "/")).stem,
+        ]
+        for candidate in list(candidates):
+            for prefix in ("monai_curated_png__", "monai_renal_png__"):
+                if candidate.startswith(prefix):
+                    candidates.append(candidate[len(prefix) :])
+        for candidate in candidates:
+            if candidate in self.monai_metadata:
+                return self.monai_metadata[candidate]
+        return None
+
+    def image_metadata_summary(self, item, image_id):
+        monai = self._monai_metadata_for_item(item, image_id)
+        dataset_info = self.dataset_metadata.get(image_id, {})
+        if monai:
+            fields = {
+                "estudo": monai.get("study_ref", ""),
+                "modalidade": monai.get("modality", ""),
+                "idade": monai.get("age_at_exam", ""),
+                "sexo": monai.get("sex", ""),
+                "diagnostico_primario": monai.get("primary_diagnosis", ""),
+                "anormalidade": monai.get("is_abnormal", ""),
+                "procedimento": monai.get("procedure_name", ""),
+            }
+            return {
+                "disponivel": True,
+                "fonte": "MONAI Clinical Ultrasound Image Repository",
+                "campos": {name: value for name, value in fields.items() if value},
+            }
+        source = dataset_info.get("source_name", item.get("origem_visual", ""))
+        return {
+            "disponivel": False,
+            "fonte": source,
+            "campos": {},
+        }
+
     def diagnostic_summary(self, item, image_id, brightness_meter):
         """Prepare only clinically useful evidence for the curation side panel."""
-        report = self.report_extractions.get(image_id)
-        if report is None:
-            report = self.report_extractions.get(Path(str(item.get("imagem_visual", ""))).stem)
-        monai = self.monai_metadata.get(image_id)
-        if monai is None:
-            monai = self.monai_metadata.get(Path(str(item.get("imagem_visual", ""))).stem)
+        report = self._report_for_item(item, image_id)
+        monai = self._monai_metadata_for_item(item, image_id)
 
         fields = {}
         measurements = {}
@@ -932,6 +1030,7 @@ class CurationStore:
                 else {},
             },
             "medidor_brilho": brightness_meter,
+            "metadados_imagem": self.image_metadata_summary(item, image_id),
             "diagnostico": self.diagnostic_summary(item, image_id, brightness_meter),
             "image_url": f"/api/media/{image_id}/image",
             "layers": {
@@ -1553,6 +1652,7 @@ class CurationHandler(BaseHTTPRequestHandler):
                         state=query.get("state", ["todos"])[0],
                         source=query.get("source", [""])[0],
                         annotation=query.get("annotation", [""])[0],
+                        data_availability=query.get("data", [""])[0],
                         search=query.get("search", [""])[0],
                         limit=limit,
                     )

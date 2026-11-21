@@ -20,10 +20,16 @@ from src.segmentation.core.model_loader import load_model_bundle
 from src.segmentation.experiments.train_medulla_roi_unet import build_model as build_medulla_roi_unet
 
 
-DEFAULT_DATASET_ROOT = PROJECT_ROOT / "dataset_aumentado" / "dataset_geral"
+ACTIVE_DATASET_TAG = "dataset_geral_rebuilt_20261121_fast"
+DEFAULT_DATASET_ROOT = PROJECT_ROOT / "dataset_aumentado" / ACTIVE_DATASET_TAG
 DEFAULT_DEEPLAB_CHECKPOINT = PROJECT_ROOT / "models" / "medulla_deeplab_resnet50_annotator1_baseline.pth"
 DEFAULT_ROI_UNET_CHECKPOINT = PROJECT_ROOT / "models" / "medulla_roi_unet_annotator1.pth"
-DEFAULT_OUTPUT_ROOT = PROJECT_ROOT / "results" / "intrarenal_model3" / "medulla_predictions_dataset_geral"
+DEFAULT_OUTPUT_ROOT = (
+    PROJECT_ROOT
+    / "results"
+    / "intrarenal_model3"
+    / f"medulla_predictions_{ACTIVE_DATASET_TAG}"
+)
 
 
 def parse_args():
@@ -207,7 +213,12 @@ def main():
             else DEFAULT_DEEPLAB_CHECKPOINT
         )
     if args.output_root == DEFAULT_OUTPUT_ROOT and args.target == "cortex":
-        args.output_root = PROJECT_ROOT / "results" / "intrarenal_model3" / "cortex_roi_unet_predictions_dataset_geral"
+        args.output_root = (
+            PROJECT_ROOT
+            / "results"
+            / "intrarenal_model3"
+            / f"cortex_roi_unet_predictions_{ACTIVE_DATASET_TAG}"
+        )
     if not args.checkpoint.exists():
         raise FileNotFoundError(f"Checkpoint nao encontrado: {args.checkpoint}")
     rows = read_manifest(args.dataset_root / "manifest.csv")

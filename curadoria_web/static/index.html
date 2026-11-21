@@ -72,6 +72,14 @@
               <option value="dataset_geral_prediction_space">Dataset geral</option>
             </select>
           </label>
+          <label>Dados disponiveis
+            <select id="data-availability">
+              <option value="">Todos</option>
+              <option value="com_dados">Com metadados ou relatorio</option>
+              <option value="com_segmentacao">Com segmentacao</option>
+              <option value="com_dados_segmentacao">Com dados + segmentacao</option>
+            </select>
+          </label>
           <label>Buscar ID<input id="search" placeholder="IM-0712"></label>
         </section>
         </div>
@@ -220,15 +228,23 @@
             <div><dt>Mascara CEC</dt><dd id="item-central">-</dd></div>
           </dl>
         </section>
+        <section class="image-metadata-panel" aria-labelledby="image-metadata-title">
+          <div class="section-title">
+            <h2 id="image-metadata-title">Contexto clínico da imagem</h2>
+            <span id="image-metadata-source" class="diagnostic-source">—</span>
+          </div>
+          <dl id="image-metadata-list" class="image-metadata-list"></dl>
+          <p id="image-metadata-empty" class="image-metadata-empty">Metadados clínicos não associados a este caso.</p>
+        </section>
         <section class="diagnostic-panel" aria-labelledby="diagnostic-title">
           <div class="section-title">
             <h2 id="diagnostic-title">Resumo diagnóstico</h2>
             <span id="diagnostic-review-status" class="diagnostic-status">Sem relatório</span>
           </div>
           <p class="diagnostic-disclaimer">Achados para revisão. A IA não fecha diagnóstico.</p>
-          <div id="diagnostic-primary" class="diagnostic-primary" hidden></div>
+          <div id="diagnostic-primary" class="diagnostic-primary"></div>
           <div id="diagnostic-fields" class="diagnostic-fields"></div>
-          <div id="diagnostic-measures" class="diagnostic-measures" hidden>
+          <div id="diagnostic-measures" class="diagnostic-measures">
             <h3>Medidas clínicas</h3>
             <div id="diagnostic-measures-list"></div>
           </div>
@@ -236,11 +252,11 @@
             <h3>Evidência quantitativa da imagem</h3>
             <div id="diagnostic-image-evidence-list"></div>
           </div>
-          <details id="diagnostic-evidence-details" class="diagnostic-evidence-details" hidden>
-            <summary>Ver evidências do relatório</summary>
+          <details id="diagnostic-evidence-details" class="diagnostic-evidence-details">
+            <summary>Evidências</summary>
             <div id="diagnostic-evidence"></div>
           </details>
-          <p id="diagnostic-empty" class="diagnostic-empty">Nenhum achado clínico associado a este caso.</p>
+          <p id="diagnostic-empty" class="diagnostic-empty" hidden>Nenhum achado clínico associado a este caso.</p>
         </section>
         <section class="assistant-panel" role="dialog" aria-modal="false" aria-labelledby="assistant-title">
           <div class="section-title">

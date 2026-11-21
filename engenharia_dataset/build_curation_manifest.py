@@ -5,7 +5,8 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DATASET_AUMENTADO = PROJECT_ROOT / "dataset_aumentado"
-DEFAULT_DATASET_MANIFEST = DATASET_AUMENTADO / "dataset_geral" / "manifest.csv"
+ACTIVE_DATASET_ROOT = DATASET_AUMENTADO / "dataset_geral_rebuilt_20261121_fast"
+DEFAULT_DATASET_MANIFEST = ACTIVE_DATASET_ROOT / "manifest.csv"
 DEFAULT_REGIONS_MANIFEST = (
     DATASET_AUMENTADO / "dataset_intrarrenal" / "intermediario" / "kidneyus_regions" / "manifest.csv"
 )
@@ -13,10 +14,12 @@ DEFAULT_MEDULLA_PREDICTIONS = (
     PROJECT_ROOT
     / "results"
     / "intrarenal_model3"
-    / "medulla_predictions_consensus_v1_dataset_geral"
+    / "intrarenal_unet_multiclass_predictions_dataset_geral_rebuilt_20261121_fast"
     / "manifest.csv"
 )
-DEFAULT_OUTPUT = DATASET_AUMENTADO / "curadoria" / "curadoria_mascaras.csv"
+DEFAULT_OUTPUT = (
+    DATASET_AUMENTADO / "curadoria" / "curadoria_mascaras_rebuilt_20261121_fast.csv"
+)
 FIELDS = ["imagem", "anot1", "anot2", "cl1", "cl2", "fibrose"]
 
 

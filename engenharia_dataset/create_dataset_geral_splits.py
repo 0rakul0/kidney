@@ -8,8 +8,9 @@ from pathlib import Path
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_INPUT_ROOT = PROJECT_ROOT / "dataset_aumentado" / "dataset_geral"
-DEFAULT_OUTPUT_ROOT = PROJECT_ROOT / "dataset_aumentado" / "dataset_geral_cv"
+ACTIVE_DATASET_TAG = "dataset_geral_rebuilt_20261121_fast"
+DEFAULT_INPUT_ROOT = PROJECT_ROOT / "dataset_aumentado" / ACTIVE_DATASET_TAG
+DEFAULT_OUTPUT_ROOT = PROJECT_ROOT / "dataset_aumentado" / f"{ACTIVE_DATASET_TAG}_cv"
 
 
 def parse_args():

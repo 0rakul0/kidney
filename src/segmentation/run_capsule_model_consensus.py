@@ -31,7 +31,10 @@ DEFAULT_DATASET = (
     / "capsule_annotator_1_deduplicated"
 )
 DEFAULT_EXTERNAL_MANIFEST = (
-    PROJECT_ROOT / "dataset_aumentado" / "dataset_geral_v2" / "manifest.csv"
+    PROJECT_ROOT
+    / "dataset_aumentado"
+    / "dataset_geral_rebuilt_20261121_fast"
+    / "manifest.csv"
 )
 DEFAULT_OUTPUT = (
     PROJECT_ROOT

@@ -10,22 +10,23 @@ import numpy as np
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[4]
-DEFAULT_DATASET_MANIFEST = PROJECT_ROOT / "dataset_aumentado" / "dataset_geral" / "manifest.csv"
+ACTIVE_DATASET_TAG = "dataset_geral_rebuilt_20261121_fast"
+DEFAULT_DATASET_MANIFEST = PROJECT_ROOT / "dataset_aumentado" / ACTIVE_DATASET_TAG / "manifest.csv"
 DEFAULT_MANIFESTS = [
     PROJECT_ROOT
     / "results"
     / "intrarenal_model3"
-    / "intrarenal_multiclass_predictions_dataset_geral"
+    / f"intrarenal_multiclass_predictions_{ACTIVE_DATASET_TAG}"
     / "manifest.csv",
     PROJECT_ROOT
     / "results"
     / "intrarenal_model3"
-    / "intrarenal_unet_multiclass_predictions_dataset_geral"
+    / f"intrarenal_unet_multiclass_predictions_{ACTIVE_DATASET_TAG}"
     / "manifest.csv",
     PROJECT_ROOT
     / "results"
     / "intrarenal_model3"
-    / "intrarenal_multiclass_predictions_dataset_geral_unet085"
+    / f"intrarenal_multiclass_predictions_{ACTIVE_DATASET_TAG}_unet085"
     / "manifest.csv",
 ]
 MASK_FIELDS = [

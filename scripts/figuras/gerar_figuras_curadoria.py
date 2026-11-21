@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_MANIFEST = PROJECT_ROOT / "dataset_aumentado/curadoria/miniaturas_completas/manifest.csv"
+DEFAULT_MANIFEST = PROJECT_ROOT / "dataset_aumentado/curadoria/miniaturas_rebuilt_20261121_fast/manifest.csv"
 DEFAULT_DB = PROJECT_ROOT / "dataset_aumentado/curadoria/respostas/curadoria.sqlite3"
 DEFAULT_OUT = PROJECT_ROOT / "artigo/artigo_base/figures/geradas"
 GENERATOR = Path(__file__).with_name("gerar_figuras.py")
@@ -25,8 +25,8 @@ FIELDS = {"rim": "mascara_rim_visual", "cortex": "mascara_cortex_visual",
           "medulla": "mascara_medulla_visual",
           "central_echo_complex": "mascara_central_echo_complex_visual"}
 INNER_MANIFEST = {
-    "unet": PROJECT_ROOT / "results/intrarenal_model3/intrarenal_unet_multiclass_predictions_dataset_geral/manifest.csv",
-    "deeplab": PROJECT_ROOT / "results/intrarenal_model3/intrarenal_multiclass_predictions_dataset_geral_unet085/manifest.csv",
+    "unet": PROJECT_ROOT / "results/intrarenal_model3/intrarenal_unet_multiclass_predictions_dataset_geral_rebuilt_20261121_fast/manifest.csv",
+    "deeplab": PROJECT_ROOT / "results/intrarenal_model3/intrarenal_multiclass_predictions_dataset_geral_rebuilt_20261121_fast/manifest.csv",
 }
 PRED_FIELDS = {
     "cortex": "predicted_cortex_mask_path",

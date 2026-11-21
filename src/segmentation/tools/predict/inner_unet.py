@@ -19,13 +19,14 @@ from src.segmentation.experiments.train_inner_deeplab import CLASS_NAMES
 from src.segmentation.experiments.train_unet import UNet
 
 
-DEFAULT_DATASET_ROOT = PROJECT_ROOT / "dataset_aumentado" / "dataset_geral"
+ACTIVE_DATASET_TAG = "dataset_geral_rebuilt_20261121_fast"
+DEFAULT_DATASET_ROOT = PROJECT_ROOT / "dataset_aumentado" / ACTIVE_DATASET_TAG
 DEFAULT_CHECKPOINT = PROJECT_ROOT / "models" / "intrarenal_unet_multiclass_annotator1.pth"
 DEFAULT_OUTPUT_ROOT = (
     PROJECT_ROOT
     / "results"
     / "intrarenal_model3"
-    / "intrarenal_unet_multiclass_predictions_dataset_geral"
+    / f"intrarenal_unet_multiclass_predictions_{ACTIVE_DATASET_TAG}"
 )
 
 
@@ -42,6 +43,7 @@ def parse_args():
     parser.add_argument("--img-size", type=int, default=None)
     parser.add_argument("--pad-ratio", type=float, default=0.12)
     parser.add_argument("--preview-count", type=int, default=50)
+    parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--limit", type=int, default=None)
     return parser.parse_args()
 
@@ -135,6 +137,21 @@ def predict_roi(bundle, roi_image, roi_kidney, device):
     return prediction
 
 
+def prepare_roi(roi_image, roi_kidney, img_size):
+    resized = cv2.resize(roi_image, (img_size, img_size), interpolation=cv2.INTER_LINEAR)
+    kidney = cv2.resize(roi_kidney, (img_size, img_size), interpolation=cv2.INTER_NEAREST)
+    model_image = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8)).apply(resized)
+    image_float = model_image.astype(np.float32) / 255.0
+    kidney_float = (kidney > 0).astype(np.float32)
+    return np.stack([image_float, image_float * kidney_float, kidney_float], axis=0)
+
+
+def predict_batch(bundle, inputs, device):
+    tensor = torch.from_numpy(np.stack(inputs, axis=0)).to(device=device, dtype=torch.float32)
+    with torch.inference_mode():
+        return bundle["model"](tensor).argmax(dim=1).cpu().numpy().astype(np.uint8)
+
+
 def generate_one(bundle, row, args, device):
     image = load_image(Path(row["dataset_image_path"]))
     kidney_mask = load_mask(Path(row["dataset_mask_path"]), image.shape)
@@ -207,10 +224,84 @@ def main():
     bundle = load_bundle(args, device)
     output_rows = []
     preview_count = 0
-    for index, row in enumerate(targets, start=1):
-        generated = generate_one(bundle, row, args, device)
-        image_id = row["image_id"]
-        if generated is None:
+    for batch_start in range(0, len(targets), max(1, args.batch_size)):
+        batch_rows = targets[batch_start : batch_start + max(1, args.batch_size)]
+        prepared = []
+        for row in batch_rows:
+            image = load_image(Path(row["dataset_image_path"]))
+            kidney_mask = load_mask(Path(row["dataset_mask_path"]), image.shape)
+            bounds = roi_bounds(kidney_mask, args.pad_ratio)
+            if bounds is None:
+                output_rows.append(
+                    {
+                        "image_id": row["image_id"],
+                        "source_name": row.get("source_name", ""),
+                        "kidney_mask_status": row.get("mask_status", ""),
+                        "dataset_image_path": row["dataset_image_path"],
+                        "dataset_kidney_mask_path": row["dataset_mask_path"],
+                        "predicted_label_mask_path": "",
+                        "predicted_cortex_mask_path": "",
+                        "predicted_medulla_mask_path": "",
+                        "predicted_central_echo_complex_mask_path": "",
+                        "prediction_status": "skipped_empty_kidney_mask",
+                    }
+                )
+                continue
+            roi_kidney = crop(kidney_mask, bounds)
+            prepared.append(
+                {
+                    "row": row,
+                    "image": image,
+                    "kidney_mask": kidney_mask,
+                    "bounds": bounds,
+                    "roi_kidney": roi_kidney,
+                    "input": prepare_roi(crop(image, bounds), roi_kidney, bundle["img_size"]),
+                }
+            )
+
+        predictions = predict_batch(bundle, [item["input"] for item in prepared], device) if prepared else []
+        for item, roi_prediction in zip(prepared, predictions):
+            row = item["row"]
+            image = item["image"]
+            kidney_mask = item["kidney_mask"]
+            bounds = item["bounds"]
+            roi_prediction = cv2.resize(
+                roi_prediction,
+                (item["roi_kidney"].shape[1], item["roi_kidney"].shape[0]),
+                interpolation=cv2.INTER_NEAREST,
+            )
+            roi_prediction[item["roi_kidney"] == 0] = 0
+            prediction = np.zeros_like(kidney_mask, dtype=np.uint8)
+            x1, y1, x2, y2 = bounds
+            prediction[y1:y2, x1:x2] = roi_prediction
+            image_id = row["image_id"]
+            stats = mask_stats(prediction, kidney_mask)
+            label_path = args.output_root / "labels" / f"{image_id}.png"
+            save_image(label_path, prediction)
+            class_paths = {}
+            for class_id, class_name in enumerate(CLASS_NAMES[1:], start=1):
+                path = args.output_root / "masks" / class_name / f"{image_id}.png"
+                save_image(path, ((prediction == class_id).astype(np.uint8) * 255))
+                class_paths[class_name] = path
+
+            status = (
+                "candidate_existing_kidney_mask"
+                if row.get("mask_status", "") == "existing"
+                else "candidate_requires_kidney_roi_review"
+            )
+            if preview_count < args.preview_count:
+                preview_count += 1
+                panel = create_preview(
+                    image,
+                    kidney_mask,
+                    prediction,
+                    bounds,
+                    f"{image_id} | c={stats['cortex_to_kidney_ratio']:.3f} "
+                    f"m={stats['medulla_to_kidney_ratio']:.3f} "
+                    f"cec={stats['central_echo_complex_to_kidney_ratio']:.3f}",
+                )
+                save_image(args.output_root / "previews" / f"candidate_{preview_count:03d}_{image_id}.png", panel)
+
             output_rows.append(
                 {
                     "image_id": image_id,
@@ -218,63 +309,19 @@ def main():
                     "kidney_mask_status": row.get("mask_status", ""),
                     "dataset_image_path": row["dataset_image_path"],
                     "dataset_kidney_mask_path": row["dataset_mask_path"],
-                    "predicted_label_mask_path": "",
-                    "predicted_cortex_mask_path": "",
-                    "predicted_medulla_mask_path": "",
-                    "predicted_central_echo_complex_mask_path": "",
-                    "prediction_status": "skipped_empty_kidney_mask",
+                    "predicted_label_mask_path": str(label_path),
+                    "predicted_cortex_mask_path": str(class_paths["cortex"]),
+                    "predicted_medulla_mask_path": str(class_paths["medulla"]),
+                    "predicted_central_echo_complex_mask_path": str(class_paths["central_echo_complex"]),
+                    "prediction_status": status,
+                    **{
+                        key: (f"{value:.6f}" if isinstance(value, float) else value)
+                        for key, value in stats.items()
+                    },
                 }
             )
-            continue
-
-        image, kidney_mask, prediction, bounds = generated
-        stats = mask_stats(prediction, kidney_mask)
-        label_path = args.output_root / "labels" / f"{image_id}.png"
-        save_image(label_path, prediction)
-        class_paths = {}
-        for class_id, class_name in enumerate(CLASS_NAMES[1:], start=1):
-            path = args.output_root / "masks" / class_name / f"{image_id}.png"
-            save_image(path, ((prediction == class_id).astype(np.uint8) * 255))
-            class_paths[class_name] = path
-
-        status = (
-            "candidate_existing_kidney_mask"
-            if row.get("mask_status", "") == "existing"
-            else "candidate_requires_kidney_roi_review"
-        )
-        if preview_count < args.preview_count:
-            preview_count += 1
-            panel = create_preview(
-                image,
-                kidney_mask,
-                prediction,
-                bounds,
-                f"{image_id} | c={stats['cortex_to_kidney_ratio']:.3f} "
-                f"m={stats['medulla_to_kidney_ratio']:.3f} "
-                f"cec={stats['central_echo_complex_to_kidney_ratio']:.3f}",
-            )
-            save_image(args.output_root / "previews" / f"candidate_{preview_count:03d}_{image_id}.png", panel)
-
-        output_rows.append(
-            {
-                "image_id": image_id,
-                "source_name": row.get("source_name", ""),
-                "kidney_mask_status": row.get("mask_status", ""),
-                "dataset_image_path": row["dataset_image_path"],
-                "dataset_kidney_mask_path": row["dataset_mask_path"],
-                "predicted_label_mask_path": str(label_path),
-                "predicted_cortex_mask_path": str(class_paths["cortex"]),
-                "predicted_medulla_mask_path": str(class_paths["medulla"]),
-                "predicted_central_echo_complex_mask_path": str(class_paths["central_echo_complex"]),
-                "prediction_status": status,
-                **{
-                    key: (f"{value:.6f}" if isinstance(value, float) else value)
-                    for key, value in stats.items()
-                },
-            }
-        )
-        if index % 250 == 0:
-            print(f"Processadas {index}/{len(targets)} ROIs renais")
+        processed = min(batch_start + len(batch_rows), len(targets))
+        print(f"Processadas {processed}/{len(targets)} ROIs renais")
 
     write_csv(args.output_root / "manifest.csv", output_rows)
     status_counts = {}

@@ -9,8 +9,9 @@ import numpy as np
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
-DEFAULT_DEEPLAB_ROOT = PROJECT_ROOT / "results" / "intrarenal_model3" / "medulla_predictions_dataset_geral"
-DEFAULT_ROI_UNET_ROOT = PROJECT_ROOT / "results" / "intrarenal_model3" / "medulla_roi_unet_predictions_dataset_geral"
+ACTIVE_DATASET_TAG = "dataset_geral_rebuilt_20261121_fast"
+DEFAULT_DEEPLAB_ROOT = PROJECT_ROOT / "results" / "intrarenal_model3" / f"medulla_predictions_{ACTIVE_DATASET_TAG}"
+DEFAULT_ROI_UNET_ROOT = PROJECT_ROOT / "results" / "intrarenal_model3" / f"medulla_roi_unet_predictions_{ACTIVE_DATASET_TAG}"
 DEFAULT_OUTPUT_ROOT = PROJECT_ROOT / "results" / "intrarenal_model3" / "medulla_consensus_review"
 
 

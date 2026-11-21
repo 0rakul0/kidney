@@ -1,0 +1,275 @@
+{
+  "input_root": "D:\\kidney\\dataset_aumentado\\dataset_geral_rebuilt_20261121_fast",
+  "output_root": "D:\\kidney\\dataset_aumentado\\dataset_geral_rebuilt_20261121_fast_cv",
+  "seed": 42,
+  "test_ratio": 0.3,
+  "folds": 5,
+  "eligible_images_with_masks": 4986,
+  "development_70_percent": {
+    "total": 3489,
+    "by_source": {
+      "dataset_loader": 359,
+      "monai_renal_png": 3130
+    },
+    "by_mask_status": {
+      "existing": 323,
+      "generated_unvalidated": 3166
+    },
+    "by_label_source": {
+      "dataset_loader_manual": 323,
+      "unlabeled": 3166
+    }
+  },
+  "holdout_test_30_percent": {
+    "total": 1497,
+    "by_source": {
+      "dataset_loader": 155,
+      "monai_renal_png": 1342
+    },
+    "by_mask_status": {
+      "existing": 139,
+      "generated_unvalidated": 1358
+    },
+    "by_label_source": {
+      "dataset_loader_manual": 139,
+      "unlabeled": 1358
+    }
+  },
+  "folds_summary": {
+    "fold_01": {
+      "train": {
+        "total": 2790,
+        "by_source": {
+          "dataset_loader": 286,
+          "monai_renal_png": 2504
+        },
+        "by_mask_status": {
+          "existing": 258,
+          "generated_unvalidated": 2532
+        },
+        "by_label_source": {
+          "dataset_loader_manual": 258,
+          "unlabeled": 2532
+        }
+      },
+      "val": {
+        "total": 699,
+        "by_source": {
+          "dataset_loader": 73,
+          "monai_renal_png": 626
+        },
+        "by_mask_status": {
+          "existing": 65,
+          "generated_unvalidated": 634
+        },
+        "by_label_source": {
+          "dataset_loader_manual": 65,
+          "unlabeled": 634
+        }
+      },
+      "test": {
+        "total": 1497,
+        "by_source": {
+          "dataset_loader": 155,
+          "monai_renal_png": 1342
+        },
+        "by_mask_status": {
+          "existing": 139,
+          "generated_unvalidated": 1358
+        },
+        "by_label_source": {
+          "dataset_loader_manual": 139,
+          "unlabeled": 1358
+        }
+      }
+    },
+    "fold_02": {
+      "train": {
+        "total": 2791,
+        "by_source": {
+          "dataset_loader": 287,
+          "monai_renal_png": 2504
+        },
+        "by_mask_status": {
+          "existing": 258,
+          "generated_unvalidated": 2533
+        },
+        "by_label_source": {
+          "dataset_loader_manual": 258,
+          "unlabeled": 2533
+        }
+      },
+      "val": {
+        "total": 698,
+        "by_source": {
+          "dataset_loader": 72,
+          "monai_renal_png": 626
+        },
+        "by_mask_status": {
+          "existing": 65,
+          "generated_unvalidated": 633
+        },
+        "by_label_source": {
+          "dataset_loader_manual": 65,
+          "unlabeled": 633
+        }
+      },
+      "test": {
+        "total": 1497,
+        "by_source": {
+          "dataset_loader": 155,
+          "monai_renal_png": 1342
+        },
+        "by_mask_status": {
+          "existing": 139,
+          "generated_unvalidated": 1358
+        },
+        "by_label_source": {
+          "dataset_loader_manual": 139,
+          "unlabeled": 1358
+        }
+      }
+    },
+    "fold_03": {
+      "train": {
+        "total": 2791,
+        "by_source": {
+          "dataset_loader": 287,
+          "monai_renal_png": 2504
+        },
+        "by_mask_status": {
+          "existing": 258,
+          "generated_unvalidated": 2533
+        },
+        "by_label_source": {
+          "dataset_loader_manual": 258,
+          "unlabeled": 2533
+        }
+      },
+      "val": {
+        "total": 698,
+        "by_source": {
+          "dataset_loader": 72,
+          "monai_renal_png": 626
+        },
+        "by_mask_status": {
+          "existing": 65,
+          "generated_unvalidated": 633
+        },
+        "by_label_source": {
+          "dataset_loader_manual": 65,
+          "unlabeled": 633
+        }
+      },
+      "test": {
+        "total": 1497,
+        "by_source": {
+          "dataset_loader": 155,
+          "monai_renal_png": 1342
+        },
+        "by_mask_status": {
+          "existing": 139,
+          "generated_unvalidated": 1358
+        },
+        "by_label_source": {
+          "dataset_loader_manual": 139,
+          "unlabeled": 1358
+        }
+      }
+    },
+    "fold_04": {
+      "train": {
+        "total": 2792,
+        "by_source": {
+          "dataset_loader": 288,
+          "monai_renal_png": 2504
+        },
+        "by_mask_status": {
+          "existing": 259,
+          "generated_unvalidated": 2533
+        },
+        "by_label_source": {
+          "dataset_loader_manual": 259,
+          "unlabeled": 2533
+        }
+      },
+      "val": {
+        "total": 697,
+        "by_source": {
+          "dataset_loader": 71,
+          "monai_renal_png": 626
+        },
+        "by_mask_status": {
+          "existing": 64,
+          "generated_unvalidated": 633
+        },
+        "by_label_source": {
+          "dataset_loader_manual": 64,
+          "unlabeled": 633
+        }
+      },
+      "test": {
+        "total": 1497,
+        "by_source": {
+          "dataset_loader": 155,
+          "monai_renal_png": 1342
+        },
+        "by_mask_status": {
+          "existing": 139,
+          "generated_unvalidated": 1358
+        },
+        "by_label_source": {
+          "dataset_loader_manual": 139,
+          "unlabeled": 1358
+        }
+      }
+    },
+    "fold_05": {
+      "train": {
+        "total": 2792,
+        "by_source": {
+          "dataset_loader": 288,
+          "monai_renal_png": 2504
+        },
+        "by_mask_status": {
+          "existing": 259,
+          "generated_unvalidated": 2533
+        },
+        "by_label_source": {
+          "dataset_loader_manual": 259,
+          "unlabeled": 2533
+        }
+      },
+      "val": {
+        "total": 697,
+        "by_source": {
+          "dataset_loader": 71,
+          "monai_renal_png": 626
+        },
+        "by_mask_status": {
+          "existing": 64,
+          "generated_unvalidated": 633
+        },
+        "by_label_source": {
+          "dataset_loader_manual": 64,
+          "unlabeled": 633
+        }
+      },
+      "test": {
+        "total": 1497,
+        "by_source": {
+          "dataset_loader": 155,
+          "monai_renal_png": 1342
+        },
+        "by_mask_status": {
+          "existing": 139,
+          "generated_unvalidated": 1358
+        },
+        "by_label_source": {
+          "dataset_loader_manual": 139,
+          "unlabeled": 1358
+        }
+      }
+    }
+  }
+}

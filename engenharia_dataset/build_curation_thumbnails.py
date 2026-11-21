@@ -1,3 +1,4 @@
+import argparse
 import csv
 from pathlib import Path
 
@@ -7,23 +8,32 @@ from PIL import Image, ImageChops, ImageFilter, ImageOps
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DATASET_AUMENTADO = PROJECT_ROOT / "dataset_aumentado"
 CURATION_ROOT = DATASET_AUMENTADO / "curadoria"
-INPUT_CSV = CURATION_ROOT / "curadoria_mascaras.csv"
+ACTIVE_DATASET_TAG = "dataset_geral_rebuilt_20261121_fast"
+INPUT_CSV = CURATION_ROOT / f"curadoria_mascaras_rebuilt_20261121_fast.csv"
 REGIONS_ROOT = DATASET_AUMENTADO / "dataset_intrarrenal" / "intermediario" / "kidneyus_regions"
-OUTPUT_ROOT = CURATION_ROOT / "miniaturas_completas"
+OUTPUT_ROOT = CURATION_ROOT / f"miniaturas_rebuilt_20261121_fast"
 OUTPUT_MANIFEST = OUTPUT_ROOT / "manifest.csv"
 CORTEX_PREDICTIONS = (
-    PROJECT_ROOT / "results" / "intrarenal_model3" / "cortex_roi_unet_predictions_dataset_geral" / "manifest.csv"
+    PROJECT_ROOT
+    / "results"
+    / "intrarenal_model3"
+    / f"cortex_roi_unet_predictions_{ACTIVE_DATASET_TAG}"
+    / "manifest.csv"
 )
 MULTICLASS_PREDICTIONS = (
-    PROJECT_ROOT / "results" / "intrarenal_model3" / "intrarenal_multiclass_predictions_dataset_geral" / "manifest.csv"
+    PROJECT_ROOT
+    / "results"
+    / "intrarenal_model3"
+    / f"intrarenal_multiclass_predictions_{ACTIVE_DATASET_TAG}"
+    / "manifest.csv"
 )
 THUMB_SIZE = (240, 170)
 
 
-def predicted_cortex_index():
-    if not CORTEX_PREDICTIONS.exists():
+def predicted_cortex_index(predictions_path):
+    if not predictions_path.exists():
         return {}
-    with CORTEX_PREDICTIONS.open("r", newline="", encoding="utf-8-sig") as file:
+    with predictions_path.open("r", newline="", encoding="utf-8-sig") as file:
         rows = csv.DictReader(file)
         return {
             row["image_id"]: Path(row["predicted_cortex_mask_path"])
@@ -34,11 +44,11 @@ def predicted_cortex_index():
         }
 
 
-def predicted_multiclass_index():
-    if not MULTICLASS_PREDICTIONS.exists():
+def predicted_multiclass_index(predictions_path):
+    if not predictions_path.exists():
         return {}
     index = {}
-    with MULTICLASS_PREDICTIONS.open("r", newline="", encoding="utf-8-sig") as file:
+    with predictions_path.open("r", newline="", encoding="utf-8-sig") as file:
         for row in csv.DictReader(file):
             if not row.get("prediction_status", "").startswith("candidate_"):
                 continue
@@ -60,12 +70,12 @@ def same_size(image_path, mask_path):
         return image.size == mask.size
 
 
-def manual_visual_sources(filename):
-    source_image = REGIONS_ROOT / "images" / filename
-    capsule = REGIONS_ROOT / "full_masks" / "annotator_1" / "capsule" / filename
-    cortex = REGIONS_ROOT / "full_masks" / "annotator_1" / "cortex" / filename
-    medulla = REGIONS_ROOT / "full_masks" / "annotator_1" / "medulla" / filename
-    central = REGIONS_ROOT / "full_masks" / "annotator_1" / "central_echo_complex" / filename
+def manual_visual_sources(regions_root, filename):
+    source_image = regions_root / "images" / filename
+    capsule = regions_root / "full_masks" / "annotator_1" / "capsule" / filename
+    cortex = regions_root / "full_masks" / "annotator_1" / "cortex" / filename
+    medulla = regions_root / "full_masks" / "annotator_1" / "medulla" / filename
+    central = regions_root / "full_masks" / "annotator_1" / "central_echo_complex" / filename
     if source_image.exists() and medulla.exists():
         return {
             "imagem_visual": source_image,
@@ -78,9 +88,9 @@ def manual_visual_sources(filename):
     return None
 
 
-def visual_sources(row, predicted_cortex, predicted_multiclass):
+def visual_sources(row, regions_root, predicted_cortex, predicted_multiclass):
     filename = Path(row["imagem"]).name.split("__", 1)[-1]
-    manual = manual_visual_sources(filename)
+    manual = manual_visual_sources(regions_root, filename)
     if manual and row["anot2"] and "full_masks" in row["anot2"]:
         return manual
     image_id = Path(row["imagem"]).stem
@@ -127,22 +137,35 @@ def save_jpeg(image, path):
     image.save(path, format="JPEG", quality=68, optimize=True)
 
 
+def parse_args():
+    parser = argparse.ArgumentParser(
+        description="Gera miniaturas e overlays da curadoria a partir da base ativa."
+    )
+    parser.add_argument("--input-csv", type=Path, default=INPUT_CSV)
+    parser.add_argument("--regions-root", type=Path, default=REGIONS_ROOT)
+    parser.add_argument("--output-root", type=Path, default=OUTPUT_ROOT)
+    parser.add_argument("--cortex-predictions", type=Path, default=CORTEX_PREDICTIONS)
+    parser.add_argument("--multiclass-predictions", type=Path, default=MULTICLASS_PREDICTIONS)
+    return parser.parse_args()
+
+
 def main():
-    with INPUT_CSV.open("r", newline="", encoding="utf-8-sig") as file:
+    args = parse_args()
+    with args.input_csv.open("r", newline="", encoding="utf-8-sig") as file:
         rows = list(csv.DictReader(file))
 
-    predicted_cortex = predicted_cortex_index()
-    predicted_multiclass = predicted_multiclass_index()
-    original_dir = OUTPUT_ROOT / "imagem"
-    rim_dir = OUTPUT_ROOT / "overlay_rim"
-    cortex_dir = OUTPUT_ROOT / "overlay_cortex"
-    medulla_dir = OUTPUT_ROOT / "overlay_medulla"
-    central_dir = OUTPUT_ROOT / "overlay_central_echo_complex"
+    predicted_cortex = predicted_cortex_index(args.cortex_predictions)
+    predicted_multiclass = predicted_multiclass_index(args.multiclass_predictions)
+    original_dir = args.output_root / "imagem"
+    rim_dir = args.output_root / "overlay_rim"
+    cortex_dir = args.output_root / "overlay_cortex"
+    medulla_dir = args.output_root / "overlay_medulla"
+    central_dir = args.output_root / "overlay_central_echo_complex"
     manifest_rows = []
 
     for index, row in enumerate(rows, start=1):
         image_id = Path(row["imagem"]).stem
-        sources = visual_sources(row, predicted_cortex, predicted_multiclass)
+        sources = visual_sources(row, args.regions_root, predicted_cortex, predicted_multiclass)
         image_path = sources["imagem_visual"]
         rim_mask = sources["mascara_rim_visual"]
         cortex_mask = sources["mascara_cortex_visual"]
@@ -184,15 +207,16 @@ def main():
         if index % 500 == 0:
             print(f"miniaturas={index}/{len(rows)}")
 
-    OUTPUT_ROOT.mkdir(parents=True, exist_ok=True)
-    with OUTPUT_MANIFEST.open("w", newline="", encoding="utf-8-sig") as file:
+    args.output_root.mkdir(parents=True, exist_ok=True)
+    output_manifest = args.output_root / "manifest.csv"
+    with output_manifest.open("w", newline="", encoding="utf-8-sig") as file:
         writer = csv.DictWriter(file, fieldnames=list(manifest_rows[0].keys()))
         writer.writeheader()
         writer.writerows(manifest_rows)
     print(
         f"rows={len(manifest_rows)} predicted_cortex={len(predicted_cortex)} "
         f"predicted_multiclass={len(predicted_multiclass)} "
-        f"manifest={OUTPUT_MANIFEST.resolve()}"
+        f"manifest={output_manifest.resolve()}"
     )
 
 

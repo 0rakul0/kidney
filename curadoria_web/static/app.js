@@ -107,6 +107,7 @@ async function loadQueue(preserveSelection = true) {
     state: $("queue-state").value,
     source: $("source").value,
     annotation: $("annotation").value,
+    data: $("data-availability").value,
     search: $("search").value.trim(),
     limit: "150",
   })}`);
@@ -216,6 +217,7 @@ const diagnosticStatusLabels = {
   suspeito: "Suspeito",
   incerto: "Incerto",
   medida: "Medida",
+  nao_mencionado: "Não mencionado",
 };
 const diagnosticSourceLabels = {
   relatorio: "Relatório",
@@ -225,6 +227,38 @@ const diagnosticSourceLabels = {
 };
 function diagnosticSourceLabel(source) { return diagnosticSourceLabels[source] || source || "—"; }
 function diagnosticStatusLabel(status) { return diagnosticStatusLabels[status] || status || "—"; }
+const imageMetadataLabels = {
+  estudo: "Estudo",
+  modalidade: "Modalidade",
+  idade: "Idade no exame",
+  sexo: "Sexo",
+  diagnostico_primario: "Diagnóstico primário",
+  anormalidade: "Indicador de anormalidade",
+  procedimento: "Procedimento",
+};
+function renderImageMetadata(metadata) {
+  const data = metadata || {};
+  const source = $("image-metadata-source");
+  source.textContent = data.fonte || "—";
+  const list = $("image-metadata-list");
+  list.replaceChildren();
+  Object.entries(data.campos || {}).forEach(([name, value]) => {
+    const item = document.createElement("div");
+    const label = document.createElement("dt");
+    label.textContent = imageMetadataLabels[name] || name;
+    const content = document.createElement("dd");
+    content.textContent = value || "—";
+    item.append(label, content);
+    list.append(item);
+  });
+  const empty = $("image-metadata-empty");
+  empty.hidden = list.childElementCount > 0;
+  if (!list.childElementCount) {
+    empty.textContent = data.fonte
+      ? "Fonte do conjunto: " + data.fonte + ". Metadados clínicos não associados."
+      : "Metadados clínicos não associados a este caso.";
+  }
+}
 function renderDiagnosticField(name, field) {
   const wrapper = document.createElement("div");
   wrapper.className = `diagnostic-field status-${field.status || "incerto"}`;
@@ -234,17 +268,24 @@ function renderDiagnosticField(name, field) {
   label.textContent = diagnosticLabels[name] || name;
   const value = document.createElement("span");
   value.className = "diagnostic-field-value";
-  value.textContent = field.value || diagnosticStatusLabel(field.status);
+  const isClinicalFinding = Object.prototype.hasOwnProperty.call(diagnosticLabels, name)
+    && !["egfr", "creatinine"].includes(name);
+  value.textContent = isClinicalFinding
+    ? diagnosticStatusLabel(field.status)
+    : (field.value || diagnosticStatusLabel(field.status));
   heading.append(label, value);
   const meta = document.createElement("div");
   meta.className = "diagnostic-field-meta";
   const status = document.createElement("span");
   status.className = "diagnostic-badge";
   status.textContent = diagnosticStatusLabel(field.status);
-  const source = document.createElement("span");
-  source.className = "diagnostic-source";
-  source.textContent = diagnosticSourceLabel(field.source);
-  meta.append(status, source);
+  meta.append(status);
+  if (field.source) {
+    const source = document.createElement("span");
+    source.className = "diagnostic-source";
+    source.textContent = diagnosticSourceLabel(field.source);
+    meta.append(source);
+  }
   if (field.laterality) {
     const laterality = document.createElement("span");
     laterality.textContent = `Lateralidade: ${field.laterality}`;
@@ -260,6 +301,24 @@ function renderDiagnosticField(name, field) {
 }
 function renderDiagnosticSummary(diagnostic) {
   const data = diagnostic || {};
+  const fieldOrder = [
+    "chronic_kidney_disease",
+    "fibrosis_ifta",
+    "cortical_echogenicity",
+    "cortical_thickness",
+    "hydronephrosis",
+    "calculus",
+    "cyst",
+    "mass",
+    "obstruction",
+  ];
+  const placeholder = {
+    value: "",
+    status: "nao_mencionado",
+    certainty: "nao_especificada",
+    confidence: 0,
+    source: "",
+  };
   const statusElement = $("diagnostic-review-status");
   const status = data.status || "sem_relatorio";
   const statusText = {
@@ -276,30 +335,29 @@ function renderDiagnosticSummary(diagnostic) {
   const measures = data.medidas || {};
   const primary = $("diagnostic-primary");
   primary.replaceChildren();
-  if (fields.diagnosis_primary) {
-    const title = document.createElement("span");
-    title.textContent = "Impressão principal";
-    const value = document.createElement("strong");
-    value.textContent = fields.diagnosis_primary.value || "—";
-    const source = document.createElement("small");
-    source.textContent = `${diagnosticSourceLabel(fields.diagnosis_primary.source)} · ${diagnosticStatusLabel(fields.diagnosis_primary.status)}`;
-    primary.append(title, value, source);
-    primary.hidden = false;
-  } else {
-    primary.hidden = true;
-  }
+  const primaryField = fields.diagnosis_primary || placeholder;
+  const title = document.createElement("span");
+  title.textContent = "Impressão do relatório";
+  const value = document.createElement("strong");
+  value.textContent = primaryField.value || diagnosticStatusLabel(primaryField.status);
+  const source = document.createElement("small");
+  source.textContent = fields.diagnosis_primary
+    ? diagnosticSourceLabel(primaryField.source) + " · " + diagnosticStatusLabel(primaryField.status)
+    : "Relatório clínico ainda não associado";
+  primary.append(title, value, source);
+  primary.hidden = false;
 
   const fieldList = $("diagnostic-fields");
   fieldList.replaceChildren();
-  Object.entries(fields)
-    .filter(([name]) => name !== "diagnosis_primary")
-    .forEach(([name, field]) => fieldList.append(renderDiagnosticField(name, field)));
+  fieldOrder.forEach((name) => fieldList.append(renderDiagnosticField(name, fields[name] || placeholder)));
 
   const measurePanel = $("diagnostic-measures");
   const measureList = $("diagnostic-measures-list");
   measureList.replaceChildren();
-  Object.entries(measures).forEach(([name, field]) => measureList.append(renderDiagnosticField(name, field)));
-  measurePanel.hidden = !Object.keys(measures).length;
+  ["egfr", "creatinine"].forEach((name) => {
+    measureList.append(renderDiagnosticField(name, measures[name] || placeholder));
+  });
+  measurePanel.hidden = false;
 
   const imagePanel = $("diagnostic-image-evidence");
   const imageList = $("diagnostic-image-evidence-list");
@@ -310,17 +368,21 @@ function renderDiagnosticSummary(diagnostic) {
   const evidenceDetails = $("diagnostic-evidence-details");
   const evidence = $("diagnostic-evidence");
   evidence.replaceChildren();
-  Object.entries({ ...fields, ...measures }).forEach(([name, field]) => {
-    if (!field.evidence) return;
+  Object.entries({ ...fields, ...measures }).filter(([, field]) => field.evidence).forEach(([name, field]) => {
     const item = document.createElement("p");
     const label = document.createElement("strong");
-    label.textContent = `${diagnosticLabels[name] || name}: `;
+    label.textContent = (diagnosticLabels[name] || name) + ": ";
     item.append(label, document.createTextNode(field.evidence));
     evidence.append(item);
   });
-  evidenceDetails.hidden = !evidence.childElementCount;
+  if (!evidence.childElementCount) {
+    const item = document.createElement("p");
+    item.textContent = "Nenhuma evidência textual de relatório associada a este caso.";
+    evidence.append(item);
+  }
+  evidenceDetails.hidden = false;
 
-  const hasContent = Boolean(primary.textContent || fieldList.childElementCount || measureList.childElementCount || imageList.childElementCount);
+  const hasContent = Boolean(data.relatorio_disponivel || (data.evidencias_imagem || []).length);
   $("diagnostic-empty").hidden = hasContent;
   if (!hasContent) {
     $("diagnostic-empty").textContent = data.relatorio_disponivel
@@ -842,6 +904,7 @@ async function selectItem(imageId) {
     $("item-cortex").textContent = item.info.mascara_cortex;
     $("item-medulla").textContent = item.info.mascara_medulla;
     $("item-central").textContent = item.info.mascara_central_echo_complex;
+    renderImageMetadata(item.metadados_imagem);
     renderDiagnosticSummary(item.diagnostico);
     if (item.modelo_segmentacao_interna && $("segmentation-model").value !== item.modelo_segmentacao_interna) {
       $("segmentation-model").value = item.modelo_segmentacao_interna;
@@ -1084,12 +1147,12 @@ $("next").addEventListener("click", () => {
 form.addEventListener("submit", saveReview);
 $("refresh-corrections").addEventListener("click", loadCorrections);
 $("export-database").addEventListener("click", exportDatabase);
-[$("queue-state"), $("source"), $("annotation")].forEach((element) => element.addEventListener("change", async () => {
+[$("queue-state"), $("source"), $("annotation"), $("data-availability")].forEach((element) => element.addEventListener("change", async () => {
   await loadMeta(); await loadQueue(false);
 }));
 $("search").addEventListener("input", () => loadQueue(false));
 $("clear-filters").addEventListener("click", async () => {
-  $("annotation").value = ""; $("queue-state").value = "pendentes"; $("source").value = ""; $("search").value = "";
+  $("annotation").value = ""; $("queue-state").value = "pendentes"; $("source").value = ""; $("data-availability").value = ""; $("search").value = "";
   await loadQueue(false);
 });
 $("toggle-left-details").addEventListener("click", () => {

@@ -10,7 +10,7 @@ import numpy as np
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[4]
-DEFAULT_DATASET_ROOT = PROJECT_ROOT / "dataset_aumentado" / "dataset_geral"
+DEFAULT_DATASET_ROOT = PROJECT_ROOT / "dataset_aumentado" / "dataset_geral_rebuilt_20261121_fast"
 
 
 def parse_args():

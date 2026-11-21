@@ -1,0 +1,42 @@
+{
+  "total_unique_images": 4993,
+  "with_mask": 4986,
+  "without_mask": 7,
+  "existing_masks": 462,
+  "generated_pseudomasks": 4524,
+  "empty_predictions": 7,
+  "pending_human_review": 4524,
+  "pseudomask_review_priority": {
+    "high": 1750,
+    "medium": 725,
+    "routine": 2049
+  },
+  "missing_not_generated": 0,
+  "by_source": {
+    "dataset_loader": {
+      "images": 514,
+      "with_mask": 514
+    },
+    "monai_renal_png": {
+      "images": 4479,
+      "with_mask": 4472
+    }
+  },
+  "output_root": "dataset_aumentado\\dataset_geral_rebuilt_20261121_fast",
+  "image_dir": "dataset_aumentado\\dataset_geral_rebuilt_20261121_fast\\imagens",
+  "mask_dir": "dataset_aumentado\\dataset_geral_rebuilt_20261121_fast\\mascaras",
+  "model": "unet",
+  "checkpoint": "models\\capsule_from_regions_grouped_student_unet_deeplab.pth",
+  "device": "cuda",
+  "model_threshold": 0.5,
+  "clahe": true,
+  "tta_horizontal_flip": true,
+  "review_reference": {
+    "confidence": 0.8973106503486633,
+    "tta_consistency_dice": 0.8876130009916575,
+    "source": "D:\\kidney\\results\\segmentation_experiments\\kidneyus_capsule_deduplicated_benchmark\\pseudomask_review_calibration.json"
+  },
+  "quality_policy": "all non-empty predictions are stored as unvalidated pseudomasks; no absolute pixel-count or area threshold is used for acceptance",
+  "duplicates_skipped": 28,
+  "excluded_256x256": 0
+}

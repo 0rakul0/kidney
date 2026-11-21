@@ -83,7 +83,7 @@ def main():
         script, name, kind = TASKS[task]
         cmd = [sys.executable, str(EXPERIMENTS / script)]
         if kind == "cv":
-            split_root = ROOT / "dataset_aumentado/dataset_geral_cv/folds"
+            split_root = ROOT / "dataset_aumentado/dataset_geral_rebuilt_20261121_fast_cv/folds"
             if not split_root.is_dir():
                 raise FileNotFoundError(f"CV splits ausentes: {split_root}")
             cmd += ["--splits-root", str(split_root), "--epochs", str(args.epochs),
