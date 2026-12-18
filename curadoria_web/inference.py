@@ -174,7 +174,7 @@ class InferenceService:
         kidney = load_model_bundle("unet", device=device, checkpoint_path=kidney_checkpoint)
         metadata = load_checkpoint_metadata(inner_checkpoint)
         config = metadata.get("config", {})
-        inner_size = int(config.get("img_size", 256))
+        inner_size = None if config.get("resolution") == "native" else int(config.get("img_size", 256))
         inner = UNet(
             in_channels=3,
             out_channels=len(CLASS_NAMES),
@@ -197,6 +197,30 @@ class InferenceService:
             },
         }
         return self._models
+
+    @staticmethod
+    def _inner_probabilities(roi_image, roi_kidney, models):
+        """Respect the native checkpoint's pixel grid, including on odd-sized crops."""
+        size = models["inner_size"]
+        torch = models["torch"]
+        if size is None:
+            image, mask = roi_image, roi_kidney
+        else:
+            image = cv2.resize(roi_image, (size, size), interpolation=cv2.INTER_LINEAR)
+            mask = cv2.resize(roi_kidney, (size, size), interpolation=cv2.INTER_NEAREST)
+        contrast = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8)).apply(image)
+        normalized = contrast.astype(np.float32) / 255.0
+        channel = (mask > 0).astype(np.float32)
+        channels = np.stack([normalized, normalized * channel, channel])
+        h, w = roi_image.shape
+        if size is None:
+            channels = np.pad(channels, ((0, 0), (0, -h % 16), (0, -w % 16)))
+        tensor = torch.tensor(channels, dtype=torch.float32).unsqueeze(0).to(models["device"])
+        with torch.no_grad():
+            probabilities = torch.softmax(models["inner"](tensor), dim=1)[0].cpu().numpy()
+        if size is None:
+            return probabilities[:, :h, :w]
+        return np.stack([cv2.resize(p, (w, h), interpolation=cv2.INTER_LINEAR) for p in probabilities])
 
     @staticmethod
     def _bounds(mask, pad_ratio=0.12):
@@ -516,20 +540,7 @@ class InferenceService:
         bounds = self._bounds(kidney)
         x1, y1, x2, y2 = bounds
         roi_image, roi_kidney = pixels[y1:y2, x1:x2], kidney[y1:y2, x1:x2]
-        size = models["inner_size"]
-        resized = cv2.resize(roi_image, (size, size), interpolation=cv2.INTER_LINEAR)
-        resized_kidney = cv2.resize(roi_kidney, (size, size), interpolation=cv2.INTER_NEAREST)
-        clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8)).apply(resized)
-        normalized = clahe.astype(np.float32) / 255.0
-        kidney_channel = (resized_kidney > 0).astype(np.float32)
-        channels = np.stack([normalized, normalized * kidney_channel, kidney_channel], axis=0)
-        inner_tensor = models["torch"].tensor(channels, dtype=models["torch"].float32).unsqueeze(0).to(models["device"])
-        with models["torch"].no_grad():
-            inner_logits = models["inner"](inner_tensor)
-            inner_probabilities = models["torch"].softmax(inner_logits, dim=1).cpu().numpy()[0]
-        roi_probabilities = np.stack(
-            [cv2.resize(channel, (roi_image.shape[1], roi_image.shape[0]), interpolation=cv2.INTER_LINEAR) for channel in inner_probabilities]
-        )
+        roi_probabilities = self._inner_probabilities(roi_image, roi_kidney, models)
         roi_probabilities = np.clip(roi_probabilities, 0.0, 1.0)
         roi_probabilities[:, roi_kidney == 0] = 0.0
         roi_labels = np.argmax(roi_probabilities, axis=0).astype(np.uint8)
