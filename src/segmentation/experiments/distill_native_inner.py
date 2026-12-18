@@ -24,11 +24,11 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def read_native(src):
+def read_native(src,check_student=True):
     oof.audit()
     manifest = oof.read_csv(src / "folds.csv")
     protocol = json.loads((src / "protocol.json").read_text())
-    for path in [src / "folds.csv", DEFAULT_STUDENT, oof.ROOT / "manifest.csv"]:
+    for path in [src / "folds.csv", oof.ROOT / "manifest.csv"]+([DEFAULT_STUDENT] if check_student else []):
         if digest(path) != protocol["sha256"][path.name]:
             raise ValueError(f"Changed input: {path}")
     sizes = {r["filename"]: r for r in oof.read_csv(src / "sizes.csv")}
