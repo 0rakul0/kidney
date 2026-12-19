@@ -1,0 +1,47 @@
+<!doctype html><html lang="pt-BR"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>G0 · Comparação cortical</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.45 system-ui;color:#132d39;background:#f5f6f2;margin:0}
+main{max-width:1230px;margin:auto;padding:20px}header,nav,aside{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+h1{font:600 31px Georgia;margin:4px 0}small{letter-spacing:2px;color:#12675f;font-weight:700}
+button,select{background:white;font:inherit;padding:7px 12px;border:1px solid #aabcb7;border-radius:5px;color:inherit}
+button{cursor:pointer}section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}article{background:#102932;color:#fff;border-radius:7px;overflow:hidden;padding-top:8px}canvas{display:block;background:#08151c;width:100%;height:clamp(180px,29vh,330px);object-fit:contain}article div{margin:0 14px 8px}aside{margin:14px 0}b{color:#09675d}p{font-size:14px}em{font-style:normal;color:#ffbf65}strong{color:#61ded7}@media(max-width:680px){section{grid-template-columns:1fr}main{padding:12px}}
+</style><main><small>G0 · VALIDAÇÃO EM RESOLUÇÃO NATIVA</small>
+<header><h1>Como a cápsula muda a segmentação cortical</h1>
+<nav><button id="back">←</button><select id="id" aria-label="Imagem"></select><button id="next">→</button></nav></header>
+<aside><select id="model" aria-label="Modelo"><option>F5</option><option>F8</option></select><span id="summary"></span><label><input type="checkbox" id="outlines" checked> Mostrar contorno da cápsula</label></aside>
+<section>
+<article><div>Ultrassom · <em>cápsula prevista</em> e <strong>união manual</strong></div><canvas></canvas></article>
+<article><div>Córtex humano · <strong>acordo positivo</strong> e <em>discordância</em></div><canvas></canvas></article>
+<article><div id="a"></div><canvas></canvas></article><article><div id="b"></div><canvas></canvas></article>
+</section>
+<p>Embaixo, o azul indica córtex previsto. A intensidade aumenta com o número de sementes que marcaram o pixel (1 a 3). Os valores de IoU comparam cada semente aos votos dos dois anotadores antes de calcular a média. A cápsula manual usa peso 0,5 na discordância e preserva a união na saída.</p>
+<p>Casos em ordem crescente de cobertura da cápsula automática. Use as setas para navegar. A área visível é a mesma nos quatro quadros. A escala da tela pode variar entre casos.</p></main>
+<script>
+const data=__CASES__, $=s=>document.getElementById(s), menu=$('id'), pct=x=>(100*x).toFixed(2).replace('.',',')+'%';
+data.forEach(d=>menu.add(new Option(d.id+' · '+pct(d.cov),d.id)));
+let version=0;
+async function render(){
+let turn=++version,d=data[menu.selectedIndex],model=$('model').value,[a,b]=d[model],im=new Image();
+im.src='data:image/png;base64,'+d.image;await im.decode();if(turn!==version)return;
+let w=im.width,h=im.height/6,n=w*h,t=document.createElement('canvas');t.width=w;t.height=h*6;
+let ctx=t.getContext('2d');ctx.drawImage(im,0,0);let bytes=ctx.getImageData(0,0,w,6*h).data;
+const val=(plane,i)=>bytes[4*(plane*n+i)],border=(i,bit)=>(val(1,i)&bit)&&[i+1,i-1,i+w,i-w].some(k=>k<0||k>=n||!(val(1,k)&bit));
+$('summary').innerHTML='<b>'+d.id+'</b> · Cobertura '+pct(d.cov)+' · Variação da IoU <b>'+(b>=a?'+':'')+((b-a)*100).toFixed(2).replace('.',',')+' p.p.</b>';
+$('a').textContent=model+' com cápsula prevista · IoU '+pct(a);
+$('b').textContent=model+' com cápsula manual probabilística · IoU '+pct(b);
+document.querySelectorAll('canvas').forEach((canvas,j)=>{
+canvas.width=w;canvas.height=h;let c=canvas.getContext('2d'),pixels=c.createImageData(w,h);
+for(let i=0;i<n;i++){
+let gray=val(0,i),ref=val(1,i)&3,color=[0,0,0],blend=0;
+if(j===1&&ref){color=ref===3?[65,232,218]:[255,176,57];blend=.8}
+if(j>=2){let count=val(j+(model==='F8'?2:0),i);color=[38,164,255];blend=count*.27}
+if($('outlines').checked){
+if((j===0||j===2)&&border(i,4)){color=[255,181,67];blend=1}
+if((j===0||j===3)&&border(i,8)){color=[72,255,218];blend=1}}
+for(let k=0;k<3;k++)pixels.data[4*i+k]=gray*(1-blend)+color[k]*blend;
+pixels.data[4*i+3]=255}c.putImageData(pixels,0,0)})}
+function move(x){menu.selectedIndex=(menu.selectedIndex+x+data.length)%data.length;render()}
+$('back').onclick=()=>move(-1);$('next').onclick=()=>move(1);menu.onchange=$('model').onchange=$('outlines').onchange=render;
+document.onkeydown=e=>{if(e.target.tagName!=='SELECT'){if(e.key==='ArrowLeft')move(-1);if(e.key==='ArrowRight')move(1)}};render()
+</script></html>

@@ -56,7 +56,7 @@ def summarize_map(rows,weights,columns,base,kidney,a,crop,h,w):
 
 
 @torch.inference_mode()
-def verify(dirs,root,dest):
+def verify(dirs,root,dest,aux_audit=None):
     torch.set_num_threads(2)
     cv2.setNumThreads(1)
     o.set_seed(42)
@@ -67,7 +67,7 @@ def verify(dirs,root,dest):
     paired={r["filename"] for r in read(BASE/"annotations.csv") if int(r["paired"])}
     borders,weights,routes,timing,latencies=[],[],[],[],[]
     for tag,folder in dirs.items():
-        arm=int(tag[1])
+        arm=int(tag.split("_")[0][1:].removesuffix("b"))
         is_f=tag.startswith("F")
         output=root/"mascaras"/tag
         output.mkdir(parents=True,exist_ok=True)
@@ -97,7 +97,12 @@ def verify(dirs,root,dest):
             name=row["filename"]
             x,_,_=o.collate([inputs[i]])
             h,w=inputs[i].shape[1:]
-            z=net(x,[(h,w)]) if hasattr(net,"context") else net(x)
+            if aux_audit and arm in (12,13,14):
+                z,aux=net(x,[(h,w)],return_aux=True)
+                if name in paired:
+                    aux_audit(tag,inputs[i],cases[i],aux)
+            else:
+                z=net(x,[(h,w)]) if hasattr(net,"context") else net(x)
             pred=d.full_labels(z[0,:,:h,:w].softmax(0),cases[i])
             score=o.pipe.metrics(pred,a)["mean_foreground_iou"]
             assert abs(float(scores[name]["mean_foreground_iou"])-score)<1e-5,(tag,name,score)

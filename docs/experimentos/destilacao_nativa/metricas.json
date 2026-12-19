@@ -1,0 +1,328 @@
+{
+  "protocol": {
+    "resolution": "native",
+    "batch": 4,
+    "epochs": 5,
+    "lr": 2e-05,
+    "weight_decay": 1e-05,
+    "seed": 42,
+    "temperature": 2,
+    "distillation_weight": 0.5,
+    "supervision": "foreground Dice",
+    "torch": "2.7.1+cu118",
+    "device": "NVIDIA GeForce RTX 3050",
+    "sha256": {
+      "intrarenal_grouped_roi_unet.pth": "0bcdedc6556dba16c5f0b5127c969876cba7972c52726582b3b98127e2cb5e05",
+      "intrarenal_grouped_roi_deeplab.pth": "5644b8fc5a7ba11dead357f950ebd20d8327dfd11fc1634ea0a56a2cbfa8b0dc",
+      "intrarenal_grouped_roi_student_unet_deeplab.pth": "97e06ac08309f9892bde7224803496853fd071e9006fa534c7f4d3121dc76221",
+      "folds.csv": "c91a17fc39d744625e5dedd71bdc737b526a77f2d4a8bba1092ac92dada02b32",
+      "geometry.csv": "7839753625d5533d88a401db5e733212953497b5a7df3f5ad2c88c963a3eb8b1",
+      "distill_native_inner.py": "85a8d5ecb8002112a90127f327a9e2f4a056ea13b2cb1d682638424cf3695015"
+    },
+    "teacher_seconds": 42.101536599999235,
+    "teacher_peak_mib": 1513.04833984375
+  },
+  "student": {
+    "epoch": 4,
+    "train_seconds": 67.97535450000032,
+    "train_dice_loss": 0.41898173093795776,
+    "train_kl": 0.6600780487060547,
+    "train_objective": 0.7490208148956299,
+    "peak_mib": 3462.16015625,
+    "background_dice": 0.9814354445252544,
+    "background_iou": 0.9638434283517127,
+    "cortex_dice": 0.5399748914609646,
+    "cortex_iou": 0.38814592514179247,
+    "medulla_dice": 0.6241374613172984,
+    "medulla_iou": 0.47748750795298117,
+    "central_echo_complex_dice": 0.7076152288250281,
+    "central_echo_complex_iou": 0.5885588706159448,
+    "mean_foreground_dice": 0.6239091938677638,
+    "mean_foreground_iou": 0.48473076790357283,
+    "score": 0.5543199808856683,
+    "dice": 0.437360577583313,
+    "focal": 0.2837419831752777,
+    "boundary": 0.003994960027630441,
+    "combined": 0.7250975185632705,
+    "median_ms": 21.613849999994272,
+    "p90_ms": 36.23979999947551,
+    "total_train_seconds": 340.97326540000176,
+    "parameters": 7766084,
+    "sha256": "a10c2fb6ea536299f8edb751a8189615906f44d6305d2fc025f81275a1a415af"
+  },
+  "control": {
+    "resolution": "native",
+    "epoch": 5,
+    "train_seconds": 66.99384929999997,
+    "train_dice_loss": 0.3747191469893496,
+    "peak_mib": 3456.40087890625,
+    "background_dice": 0.9819144138310696,
+    "background_iou": 0.9647914609256228,
+    "cortex_dice": 0.5502790347126206,
+    "cortex_iou": 0.40029514593862486,
+    "medulla_dice": 0.6362768043162397,
+    "medulla_iou": 0.4908901284321805,
+    "central_echo_complex_dice": 0.6986673580839196,
+    "central_echo_complex_iou": 0.5769214687277158,
+    "mean_foreground_dice": 0.6284077323709266,
+    "mean_foreground_iou": 0.4893689143661738,
+    "score": 0.5588883233685502,
+    "dice": 0.40832727909088135,
+    "focal": 0.38090277820825574,
+    "boundary": 0.003204727156989975,
+    "combined": 0.7924347823858261,
+    "median_ms": 21.737300000495452,
+    "p90_ms": 36.4620899998954,
+    "total_train_seconds": 336.3822903999999,
+    "initial_iou": 0.43675093121479397,
+    "checkpoint_bytes": 31125189
+  },
+  "summary": [
+    {
+      "model": "U-Net professora",
+      "background_dice": 0.9798698240626855,
+      "background_iou": 0.9608617529609133,
+      "cortex_dice": 0.522183506684349,
+      "cortex_iou": 0.3721202746928721,
+      "medulla_dice": 0.5840622960641975,
+      "medulla_iou": 0.4369185979414349,
+      "central_echo_complex_dice": 0.6781288738332101,
+      "central_echo_complex_iou": 0.5485070543797116,
+      "mean_foreground_dice": 0.5947915588605855,
+      "mean_foreground_iou": 0.4525153090046728,
+      "score": 0.5236534339326292
+    },
+    {
+      "model": "DeepLabV3 professora",
+      "background_dice": 0.9793226228187072,
+      "background_iou": 0.9598857284249311,
+      "cortex_dice": 0.4914949477120675,
+      "cortex_iou": 0.3445491613159404,
+      "medulla_dice": 0.6109218361405577,
+      "medulla_iou": 0.46335840680984347,
+      "central_echo_complex_dice": 0.673124036100879,
+      "central_echo_complex_iou": 0.5449610276230694,
+      "mean_foreground_dice": 0.5918469399845013,
+      "mean_foreground_iou": 0.4509561985829511,
+      "score": 0.5214015692837262
+    },
+    {
+      "model": "Consenso dos professores",
+      "background_dice": 0.9804054411794294,
+      "background_iou": 0.9619258415762111,
+      "cortex_dice": 0.5162950984039704,
+      "cortex_iou": 0.3682590766972944,
+      "medulla_dice": 0.614038212088212,
+      "medulla_iou": 0.46770546318742456,
+      "central_echo_complex_dice": 0.6964563033940343,
+      "central_echo_complex_iou": 0.5744092531684497,
+      "mean_foreground_dice": 0.6089298712954054,
+      "mean_foreground_iou": 0.4701245976843895,
+      "score": 0.5395272344898975
+    },
+    {
+      "model": "Filha inicial",
+      "background_dice": 0.97906508089887,
+      "background_iou": 0.9593711646272218,
+      "cortex_dice": 0.5088534496045366,
+      "cortex_iou": 0.35819828478798094,
+      "medulla_dice": 0.5502811875656617,
+      "medulla_iou": 0.40040510124440687,
+      "central_echo_complex_dice": 0.679198147699547,
+      "central_echo_complex_iou": 0.5516494076119941,
+      "mean_foreground_dice": 0.5794442616232485,
+      "mean_foreground_iou": 0.43675093121479397,
+      "score": 0.5080975964190212
+    },
+    {
+      "model": "Filha com Dice",
+      "background_dice": 0.9819144138310696,
+      "background_iou": 0.9647914609256228,
+      "cortex_dice": 0.5502790347126206,
+      "cortex_iou": 0.40029514593862486,
+      "medulla_dice": 0.6362768043162397,
+      "medulla_iou": 0.4908901284321805,
+      "central_echo_complex_dice": 0.6986673580839196,
+      "central_echo_complex_iou": 0.5769214687277158,
+      "mean_foreground_dice": 0.6284077323709266,
+      "mean_foreground_iou": 0.4893689143661738,
+      "score": 0.5588883233685502
+    },
+    {
+      "model": "Filha com Dice e destilação",
+      "background_dice": 0.9814354445252544,
+      "background_iou": 0.9638434283517127,
+      "cortex_dice": 0.5399748914609646,
+      "cortex_iou": 0.38814592514179247,
+      "medulla_dice": 0.6241374613172984,
+      "medulla_iou": 0.47748750795298117,
+      "central_echo_complex_dice": 0.7076152288250281,
+      "central_echo_complex_iou": 0.5885588706159448,
+      "mean_foreground_dice": 0.6239091938677638,
+      "mean_foreground_iou": 0.48473076790357283,
+      "score": 0.5543199808856683
+    }
+  ],
+  "paired": [
+    {
+      "reference": "U-Net professora",
+      "metric": "mean_foreground_iou",
+      "delta_iou": 0.03221545889889996,
+      "p025": 0.020752094752115056,
+      "p975": 0.045343578043721675,
+      "images_improved": 38
+    },
+    {
+      "reference": "U-Net professora",
+      "metric": "cortex_iou",
+      "delta_iou": 0.01602565044892035,
+      "p025": 0.003909714743685848,
+      "p975": 0.029378258720334928,
+      "images_improved": 30
+    },
+    {
+      "reference": "U-Net professora",
+      "metric": "medulla_iou",
+      "delta_iou": 0.04056891001154636,
+      "p025": 0.016047002881482513,
+      "p975": 0.0664138356908091,
+      "images_improved": 37
+    },
+    {
+      "reference": "U-Net professora",
+      "metric": "central_echo_complex_iou",
+      "delta_iou": 0.040051816236233176,
+      "p025": 0.024578922406065358,
+      "p975": 0.0546648902169058,
+      "images_improved": 40
+    },
+    {
+      "reference": "DeepLabV3 professora",
+      "metric": "mean_foreground_iou",
+      "delta_iou": 0.03377456932062171,
+      "p025": 0.013966698158902335,
+      "p975": 0.05594960691399862,
+      "images_improved": 34
+    },
+    {
+      "reference": "DeepLabV3 professora",
+      "metric": "cortex_iou",
+      "delta_iou": 0.04359676382585205,
+      "p025": 0.025828772936451812,
+      "p975": 0.06452359984143596,
+      "images_improved": 36
+    },
+    {
+      "reference": "DeepLabV3 professora",
+      "metric": "medulla_iou",
+      "delta_iou": 0.014129101143137706,
+      "p025": -0.020310647792651987,
+      "p975": 0.05037703468118127,
+      "images_improved": 30
+    },
+    {
+      "reference": "DeepLabV3 professora",
+      "metric": "central_echo_complex_iou",
+      "delta_iou": 0.0435978429928754,
+      "p025": 0.01751957928061765,
+      "p975": 0.06887895328550146,
+      "images_improved": 37
+    },
+    {
+      "reference": "Consenso dos professores",
+      "metric": "mean_foreground_iou",
+      "delta_iou": 0.014606170219183255,
+      "p025": -0.0008643751894360258,
+      "p975": 0.03192492285611391,
+      "images_improved": 30
+    },
+    {
+      "reference": "Consenso dos professores",
+      "metric": "cortex_iou",
+      "delta_iou": 0.019886848444498176,
+      "p025": 0.005329884508943328,
+      "p975": 0.03728542273751851,
+      "images_improved": 32
+    },
+    {
+      "reference": "Consenso dos professores",
+      "metric": "medulla_iou",
+      "delta_iou": 0.009782044765556545,
+      "p025": -0.017198614801919372,
+      "p975": 0.03823948249833948,
+      "images_improved": 27
+    },
+    {
+      "reference": "Consenso dos professores",
+      "metric": "central_echo_complex_iou",
+      "delta_iou": 0.014149617447495043,
+      "p025": -0.0050001663739402905,
+      "p975": 0.031383011337848585,
+      "images_improved": 29
+    },
+    {
+      "reference": "Filha inicial",
+      "metric": "mean_foreground_iou",
+      "delta_iou": 0.04797983668877883,
+      "p025": 0.031567157064008214,
+      "p975": 0.06603719702640042,
+      "images_improved": 43
+    },
+    {
+      "reference": "Filha inicial",
+      "metric": "cortex_iou",
+      "delta_iou": 0.02994764035381156,
+      "p025": 0.015570180946447075,
+      "p975": 0.046883572672440935,
+      "images_improved": 36
+    },
+    {
+      "reference": "Filha inicial",
+      "metric": "medulla_iou",
+      "delta_iou": 0.07708240670857432,
+      "p025": 0.04871573875210243,
+      "p975": 0.10843099051377435,
+      "images_improved": 40
+    },
+    {
+      "reference": "Filha inicial",
+      "metric": "central_echo_complex_iou",
+      "delta_iou": 0.03690946300395063,
+      "p025": 0.021830198363249603,
+      "p975": 0.05301051036427746,
+      "images_improved": 39
+    },
+    {
+      "reference": "Filha com Dice",
+      "metric": "mean_foreground_iou",
+      "delta_iou": -0.004638146462600963,
+      "p025": -0.014772437573433921,
+      "p975": 0.008517130987675115,
+      "images_improved": 16
+    },
+    {
+      "reference": "Filha com Dice",
+      "metric": "cortex_iou",
+      "delta_iou": -0.012149220796832411,
+      "p025": -0.02281536688436997,
+      "p975": 0.0014423847997693175,
+      "images_improved": 15
+    },
+    {
+      "reference": "Filha com Dice",
+      "metric": "medulla_iou",
+      "delta_iou": -0.013402620479199389,
+      "p025": -0.03114013259829342,
+      "p975": 0.0063374572701177315,
+      "images_improved": 20
+    },
+    {
+      "reference": "Filha com Dice",
+      "metric": "central_echo_complex_iou",
+      "delta_iou": 0.01163740188822892,
+      "p025": -0.00211163097860166,
+      "p975": 0.025860137969558664,
+      "images_improved": 31
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "model": "dice",
+  "epoch": 5,
+  "background_dice": 0.9296239966004461,
+  "background_iou": 0.8703564638078543,
+  "cortex_dice": 0.6619995960414333,
+  "cortex_iou": 0.5056562523754261,
+  "medulla_dice": 0.7158539679025293,
+  "medulla_iou": 0.5743281203474349,
+  "central_echo_complex_dice": 0.8138964695672972,
+  "central_echo_complex_iou": 0.7011405852105688,
+  "mean_foreground_dice": 0.7305833445037533,
+  "mean_foreground_iou": 0.5937083193111432,
+  "score": 0.6621458319074484,
+  "dice": 0.36366885900497437,
+  "focal": 0.2977280020713806,
+  "boundary": 0.003227182198315859,
+  "combined": 0.664624035358429,
+  "source_sha256": "b61ead2a346c332e31594151bf278bbdc4cc315d2f303637788d719e30345ac9"
+}

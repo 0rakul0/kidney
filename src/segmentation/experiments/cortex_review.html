@@ -1,0 +1,47 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Atlas cortical · F5 e F8</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6f4;color:#112d39;font:16px/1.45 system-ui}main{max-width:1230px;margin:auto;padding:24px}
+h1{font:600 31px Georgia;margin:6px 0}small{font-size:12px;letter-spacing:2px;font-weight:650;color:#236b69}p{margin:8px 0 16px}
+nav,header{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}button,select{padding:9px;border:1px solid #98adad;border-radius:5px;background:white;color:inherit;font:inherit}
+section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}figure{margin:0;background:#102630;color:white;border-radius:6px;overflow:hidden}figcaption{padding:8px 14px}
+canvas{width:100%;height:clamp(200px,30vh,340px);display:block;object-fit:contain;background:#080e14}
+aside{display:flex;gap:20px;flex-wrap:wrap;padding:12px 0}b{color:#006c6b}footer{font-size:14px}
+@media(max-width:720px){section{grid-template-columns:1fr}main{padding:12px}}
+</style><main><small>VALIDAÇÃO · 50 IMAGENS · 40 EXAMES</small>
+<header><h1>Onde o córtex gera dúvida?</h1><nav><button id="back" aria-label="Anterior">←</button><select id="cases" aria-label="Caso"></select><button id="next" aria-label="Próximo">→</button></nav></header>
+<p>Ordem decrescente de erro médio nas regiões de acordo. As setas do teclado também mudam o caso.</p>
+<aside id="stats"></aside>
+<section><figure><figcaption>Ultrassom · recorte original</figcaption><canvas></canvas></figure>
+<figure><figcaption>Córtex · <span style="color:#37d5d3">só A1</span> · <span style="color:#ffac47">só A2</span> · branco em ambos</figcaption><canvas></canvas></figure></section>
+<nav style="margin:14px 0"><select id="mode" aria-label="Mapa"><option>Incerteza cortical</option><option>Erros nas regiões de acordo</option><option>Probabilidade de córtex</option></select><span id="legend"></span></nav>
+<section><figure><figcaption>F5 · controle</figcaption><canvas></canvas></figure><figure><figcaption>F8 · roteador supervisionado</figcaption><canvas></canvas></figure></section>
+<footer><p id="note"></p>IoU dos modelos contra os votos dos anotadores, em média sobre três sementes. Cobertura é a parcela da união das cápsulas humanas incluída na cápsula prevista. A visualização ajusta o tamanho à tela. Todos os cálculos usaram a grade nativa. Os códigos V01–V50 correspondem à tabela de revisão.</footer>
+</main>
+<script>
+const records=__FIELDS__, el=id=>document.getElementById(id), cases=el("cases"), mode=el("mode"), canvases=[...document.querySelectorAll("canvas")];
+const pct=x=>(100*x).toFixed(1).replace(".",",")+"%";
+records.forEach((v,i)=>cases.add(new Option(v.id+" · "+pct(v.error)+" de erro",i)));
+let ticket=0;
+async function draw(){
+const n=++ticket,r=records[cases.selectedIndex],m=mode.selectedIndex;
+const im=new Image();im.src="data:image/png;base64,"+r.img;await im.decode();if(n!==ticket)return;
+const w=im.width,h=im.height/8,s=w*h;
+const tmp=document.createElement("canvas");tmp.width=w;tmp.height=h*8;let t=tmp.getContext("2d");t.drawImage(im,0,0);
+let src=t.getImageData(0,0,w,h*8).data;
+el("stats").innerHTML=[["Caso",r.id],["IoU A1 × A2",pct(r.human)],["IoU F5",pct(r.f5)],["IoU F8",pct(r.f8)],["Cobertura",pct(r.coverage)]].map(v=>"<span>"+v[0]+" <b>"+v[1]+"</b></span>").join("");
+el("note").textContent=(r.human===1?"Os polígonos dos dois arquivos são idênticos neste caso. ":"")+["Entropia binária da probabilidade média. Fora da cápsula prevista, a probabilidade é zero por construção. Confiança alta não garante acerto.","Vermelho indica quantas das três sementes divergem de ambos os anotadores. A discordância humana aparece em cinza.","Probabilidade média das três sementes, tratando córtex como classe positiva."][m];
+el("legend").textContent=["Cinza → laranja → amarelo · 0 a 1 bit","Cinza → vermelho · 0 a 3 sementes","Cinza → laranja → amarelo · 0 a 100%"][m];
+canvases.forEach((cv,j)=>{
+cv.width=w;cv.height=h;let ctx=cv.getContext("2d"),out=ctx.createImageData(w,h);
+for(let i=0;i<s;i++){
+let g=src[4*i],lab=src[4*(s+i)],rgb=[g,g,g],mix=0;
+if(j===1 && (lab&3)){rgb=[[0,0,0],[55,213,211],[255,172,71],[255,255,255]][lab&3];mix=.8}
+if(j>=2){let v=src[4*((2+(j-2)*3+m)*s+i)]/(m===1?3:255);g*=.65;mix=Math.sqrt(v)*.96;rgb=m===1?[255,48,60]:[255,52+190*v,26]}
+for(let k=0;k<3;k++)out.data[4*i+k]=g*(1-mix)+mix*rgb[k];out.data[4*i+3]=255}
+ctx.putImageData(out,0,0)});
+document.body.dataset.ready=r.id}
+function move(n){cases.selectedIndex=(cases.selectedIndex+n+records.length)%records.length;draw()}
+el("back").onclick=()=>move(-1);el("next").onclick=()=>move(1);cases.onchange=mode.onchange=draw;
+document.onkeydown=e=>{if(e.target.tagName!=="SELECT"){if(e.key==="ArrowRight")move(1);if(e.key==="ArrowLeft")move(-1)}};draw()
+</script></html>

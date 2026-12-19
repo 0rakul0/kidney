@@ -1,0 +1,16 @@
+{
+  "before": {
+    "count": 234,
+    "empty_cortex": 0,
+    "below_half": 92,
+    "mean_teacher_cortex_dice": 0.7084573781523894,
+    "mean_manual_cortex_dice": 0.5200162065304997
+  },
+  "after": {
+    "count": 234,
+    "empty_cortex": 2,
+    "below_half": 48,
+    "mean_teacher_cortex_dice": 0.714601474583383,
+    "mean_manual_cortex_dice": 0.6221537225599127
+  }
+}

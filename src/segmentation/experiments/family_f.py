@@ -33,7 +33,7 @@ class FamilyF(nn.Module):
                           timm.create_model("convnext_tiny",features_only=True))
             self.projections=nn.ModuleList(project(c,96) for c in self.encoder.feature_info.channels())
             self.head=nn.Sequential(project(384,128),nn.Conv2d(128,4,1))
-        elif arm in range(3,7):
+        elif arm in range(3,15):
             from .family_hybrid import Hybrid
             self.encoder=Hybrid(arm)
         else:
