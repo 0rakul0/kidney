@@ -79,3 +79,29 @@ do corte, simetria em profundidade, ponderação por paciente,
 penalização de voxels fora da grade e exclusão do fold reservado.
 O runner foi compilado. A execução com NIfTI reais não foi
 validada neste ambiente, que não contém o TRUSTED nem nibabel.
+
+## Resultados reais reportados em 22/12/2026
+
+35 rins de 24 pacientes de treino; 12 rins de 7 pacientes de validação;
+8 pacientes de teste reservados. 108 avaliações (3 posições, 3 métodos,
+12 rins), sem cortes deslocados descartados. Os hashes do CSV e do
+modelo coincidem com o protocolo enviado pelo pesquisador. Não publicar
+o modelo derivado do dataset ou arquivos por paciente.
+
+| Corte | Dice R4b | Dice SSM_mean | Dice SSM_PCA |
+|---|---:|---:|---:|
+| -9 mm | 68,636% | 71,062% | 68,791% |
+| central | 91,441% | 89,726% | 92,474% |
+| +9 mm | 67,870% | 70,581% | 68,388% |
+
+No plano central, IoU 84,269%, 81,634%, 86,037%; erro absoluto mediano
+de volume 6,712%, 12,063%, 5,605%, respectivamente. Dice balanceado por
+paciente 91,467%, 89,287%, 92,570%. SSM-PCA supera R4b em +1,033 ponto
+percentual no Dice médio central, mas perde robustez fora desse plano.
+Não extrapolar para uma imagem de orientação desconhecida.
+
+Decisão: encerrar a expansão de arquitetura 2D->3D por ora. Preservar
+R1–R4c como ensaios complementares. R4d (rede 2D->3D) suspenso. R5a usa
+a envoltória paramétrica como demonstração opcional, não seleção de
+SSM-PCA para aplicação clínica. A pesquisa principal volta para G/H.
+Ver [H1a](../familia_h/H1a.md).

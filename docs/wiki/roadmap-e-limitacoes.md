@@ -236,3 +236,27 @@ O marco científico mais importante é concluir um conjunto curado e congelado q
 - human-in-the-loop.
 
 Esse conjunto pode se tornar a base metodológica central da dissertação e de uma publicação posterior.
+
+## Prioridades atualizadas — 22/12/2026
+
+A finalidade científica é avaliar quantitativamente o córtex renal no
+ultrassom observado. A forma 3D estimada não é requisito nem fonte de
+ecogenicidade não observada. R1–R4c foram executados em condições
+experimentais; R4d está suspenso e R5a é apenas visualização opcional.
+
+| Marco | Situação / critério |
+|---|---|
+| Curadoria Web | preservar versões, leitor e proveniência |
+| G6g | implementado; receber resultados dos controles e ablações |
+| G6h | futuro, foco cortical e propagação de erro de medidas |
+| G7 | protocolo congelado anterior; não selecionar nova arquitetura pelo teste |
+| H1a | implementado, medir viés e cobertura em máscaras arquivadas |
+| H2 | comparação relativa, profundidade/ganho/TGC, referência qualificada |
+| H3 | mapa espacial 2D, análise de heterogeneidade |
+| Validação clínica | futura, coorte e desfechos apropriados |
+| R5a | extra, envoltória estimada e evidência no corte observado |
+
+A validação de desenvolvimento já foi reutilizada; uma nova coorte
+independente é necessária para sustentar generalização do AC-MoE.
+Ver [consolidação e referências](contribuicoes-e-referencias.md) e
+[H1a](../experimentos/familia_h/H1a.md).

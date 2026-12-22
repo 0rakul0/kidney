@@ -27,6 +27,16 @@ flowchart LR
     H --> I[Artigo / dissertação]
 ```
 
+## Atualização de 22/12/2026
+
+A investigação central é a caracterização quantitativa do córtex renal,
+apoiada pela Curadoria Web e segmentação cooperativa AC-MoE.
+A representação 3D é complementar. Consulte a
+[consolidação das contribuições e referências](contribuicoes-e-referencias.md)
+e o [protocolo H1a](../experimentos/familia_h/H1a.md).
+Os resultados históricos abaixo pertencem a protocolos anteriores;
+não devem ser confundidos com o split intrarrenal atual 234/50/51.
+
 ## Como ler esta wiki
 
 A wiki foi organizada para responder perguntas diferentes sobre o projeto.
