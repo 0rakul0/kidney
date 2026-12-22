@@ -253,3 +253,21 @@ pareamento limitado por geometria e avaliação regional 2D,
 apoiados nos métodos e referências anteriores. Nenhuma alegação
 de algoritmo universal inédito, eficácia clínica ou resultado
 real antes de executar o dataset. A família R permanece extra.
+
+## Atualização: G6h.3a, H3b e H4a
+
+A recuperação interna G6h.2b não apresentou ganho conclusivo.
+H2b e H3a forneceram resultados exploratórios de ecogenicidade
+relativa e atributos regionais. O próximo desenho mantém
+a cápsula como limite geométrico da cascata, comparando
+expansão controlada por probabilidade e controle geométrico,
+sem atribuir rótulos a novos pixels. H3b explicita regiões
+omitidas e disponibilidade; H4a integra 41 descritores por
+imagem/modelo/semente. São auditorias metodológicas do projeto,
+não reivindicações de ineditismo ou validação clínica.
+Não foi necessário alterar a bibliografia; preservam-se as
+referências de segmentação, radiômica, quantificação de
+ecogenicidade e concordância já registradas. Ver
+[G6h.3a](../experimentos/familia_g/G6h3a.md),
+[H3b](../experimentos/familia_h/H3b.md) e
+[H4a](../experimentos/familia_h/H4a.md).

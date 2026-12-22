@@ -304,3 +304,22 @@ estão implementados; execução real pendente. Sem promoção de
 checkpoints. A recuperação extracapsular permanece pendente.
 Executar os três com o módulo cortical_next_audit sem argumentos
 ou separadamente com --stage recovery/h2b/h3.
+
+## G6h.3a, H3b e H4a — próximo marco
+
+G6h.2b, H2b e H3a concluídos em desenvolvimento. G6h.2b
+não foi promovido; G6g_individual segue referência.
+H2b mostrou cobertura limitada córtex/CEC e benefício
+exploratório de near_05 para córtex/medula. H3a mostrou
+reduções exploratórias de erro do P90 nos terços 1 e 3.
+
+Implementados: [G6h.3a](../experimentos/familia_g/G6h3a.md)
+(auditoria da cobertura capsular), [H3b](../experimentos/familia_h/H3b.md)
+(disponibilidade regional e galeria comparativa) e
+[H4a](../experimentos/familia_h/H4a.md) (perfil integrado).
+Executar cortical_quality_audit sem argumentos ou separar
+--stage capsule, quality, profile. H3b/H4a CPU; replay da
+cápsula CUDA. H4a depende de H3b. A classificação intrarrenal
+com cápsula expandida (G6h.3b) depende dos resultados de G6h.3a.
+Validação independente, calibração e associação clínica
+continuam pendentes. 3D é complementar, não requisito.

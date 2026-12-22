@@ -60,3 +60,15 @@ geometry.csv, protocol.json, complete.json e, se autorizado,
 preview.png. Testes sintéticos de partição, inclusão da referência
 extracapsular, geometria degenerada e mapa passaram.
 Execução com imagens reais ainda pendente.
+
+## Resultado real — desenvolvimento
+
+No contraste G6g_individual vs G3b, os MAE regionais de P90
+diminuíram em 0,663 e 0,212 níveis de cinza nos terços 1 e 3
+(IC95% [-1,153; -0,237] e [-0,368; -0,074]); terço 2
+sem ganho conclusivo. Sem ajuste para comparações múltiplas.
+Somente 30/49 pares com suporte válido simultâneo nos três
+terços para as medidas de intensidade em questão.
+A imagem preview recebida evidencia a necessidade de mostrar
+a extensão omitida, não apenas o córtex previsto.
+Ver [H3b](H3b.md) e [H4a](H4a.md).

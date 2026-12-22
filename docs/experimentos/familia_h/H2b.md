@@ -73,3 +73,15 @@ coverage.csv, features.csv, protocol.json e complete.json.
 Testes sintéticos cobrem limites de capacidade, deslocamento,
 suporte recuperado, intensidade constante, exclusão de fundo
 e comparação em casos comuns. Execução real ainda pendente.
+
+## Resultado real — desenvolvimento
+
+Cobertura comum em 49 pares, erosão 1: córtex/CEC
+global 49, matched_rows 18, near_02 18, near_05 21;
+córtex/medula global 49, demais métodos 48. No G6g_individual,
+para medula, near_05 MAE 12,386 vs matched_rows 13,391
+p.p. O contraste em casos comuns near_05 menos matched_rows
+teve IC95% [-1,883; -0,261] p.p., exploratório.
+O método global permanece candidato principal para CEC;
+near_05 complementar para medula, não seleção clínica.
+Ver [H4a](H4a.md).

@@ -79,3 +79,13 @@ córtex, verificação de logits e partição de acréscimos. Execução
 integrada com dados reais ainda pendente. Resultado negativo deve
 ser preservado; recuperação da cápsula e novo treinamento seguem
 condicionados à auditoria, não constituem esta implementação.
+
+## Resultado real — desenvolvimento
+
+Na ponderação por exame, IoU cortical soft_49 foi 43,531%
+no G6g_individual e 43,533%, 43,525%, 43,488% nas margens
+0,25, 0,50, 1,00. Não há ganho conclusivo nos contrastes.
+A recuperação dos pixels acima do P90 aumentou, mas
+a precisão conhecida dos acréscimos na margem 1,00 foi
+44,72% (A1) e 63,71% (A2). Não promover o refinamento.
+Ver [G6h.3a](G6h3a.md) para investigar o domínio capsular.

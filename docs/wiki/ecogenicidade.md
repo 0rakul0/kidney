@@ -287,3 +287,14 @@ altura da cápsula prevista) e compara erros em casos comuns.
 [H3a](../experimentos/familia_h/H3a.md) estuda terços geométricos
 do córtex observado e gera um mapa de intensidade 2D.
 Não há mapa de doença, extensão 3D ou calibração clínica.
+
+## Perfil cortical integrado H4a
+
+[H3b](../experimentos/familia_h/H3b.md) disponibiliza galeria
+comparativa local e indicadores de suporte. [H4a](../experimentos/familia_h/H4a.md)
+consolida os atributos H1b/H2b/H3a e a disponibilidade H3b.
+Córtex/CEC global; córtex/medula global e near_05 como
+comparação complementar. Preserva valores ausentes, unidades,
+suporte por linha e separação entre leitores e modelos.
+Não é escore de fibrose. As intensidades digitais dependem
+da aquisição; sem calibração clínica ou imputação.
