@@ -114,3 +114,14 @@ exploratória e precisará de nova avaliação independente. H2 e H3
 seguem após essa auditoria; nenhuma medida isolada confirma fibrose.
 Referências metodológicas: Haralick1973, Zwanenburg2020IBSI,
 BlandAltman1986, Manley2001, Moghazi2005 e G6g.md.
+
+## Resultados recebidos e decisão
+
+H1b concluído em desenvolvimento: G6g_individual vs G3b reduz
+MAE da média de 4,839 para 4,764 e P90 de 6,765 para 6,611,
+sem IC conclusivo. Recall de pixels claros (P90 de cada leitor)
+54,27% A1/40,39% A2, inferior ao dos demais pixels
+66,66%/63,54%. Omissões internas 23,15%/21,79%, externas
+11,50%/17,10% da referência (A1/A2). O detalhamento por rótulo
+previsto depende de spatial.csv. Ver [G6h.1](../familia_g/G6h1.md)
+para auditoria local e supervisão parcial controlada, com H1c.

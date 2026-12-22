@@ -211,3 +211,15 @@ do erro geométrico para o MAE de intensidade, textura e heterogeneidade,
 com contabilidade de omissões e de pixels não anotados:
 [H1b](../experimentos/familia_h/H1b.md). Não se confunde com validação
 de fibrose; a biblioteca de referências existente permanece aplicável.
+
+## Atualização H1b e G6h.1
+
+O ganho geométrico da cooperação não produziu redução conclusiva
+do erro de intensidade/P90 no H1b. A comparação espacial revelou
+menor recall de pixels corticais claros em relação a ambos os leitores.
+A contribuição em desenvolvimento passa a testar a supervisão
+parcial: zero dentro da cápsula manual não equivale a negativo certo.
+G6h.1 isola essa política em dois refinadores idênticos e H1c
+reavalia as medidas quantitativas. Ver
+[G6h.1](../experimentos/familia_g/G6h1.md). Não afirmar causalidade,
+equivalência ou diagnóstico de fibrose. Sem novo teste acessado.

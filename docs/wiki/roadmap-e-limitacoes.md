@@ -268,3 +268,14 @@ comparar os três braços G6g com G3b nos mesmos casos/leitores
 e medir omissões relativas à intensidade cortical e à cápsula.
 G6h será decidido após esse diagnóstico. Não requer nova rede,
 não usa teste nem visualização 3D. Ver [protocolo H1b](../experimentos/familia_h/H1b.md).
+
+## G6h.1 e H1c
+
+H1b concluído em desenvolvimento: ganhos quantitativos pequenos,
+omissões desproporcionais de pixels mais claros e perda de
+heterogeneidade. G6h.1 implementado, compara supervisão cortical
+legada e mascarada com a mesma cabeça residual e G6g congelado.
+H1c integrado mede Dice/IoU e atributos com casos pareados.
+Aguardando auditoria de spatial.csv e treinamento real.
+G6h.2/refinamento adicional e cápsula ficam condicionados a resultados.
+Ver [G6h.1](../experimentos/familia_g/G6h1.md).
