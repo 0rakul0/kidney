@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 
 import numpy as np
-from scipy.ndimage import affine_transform
+from . import trusted_blocks as blocks
 from .r4a_single import loft
 
 DATA=Path('dataset_aumentado/trusted/data')
@@ -57,33 +57,11 @@ def pair_files(root):
 
 
 def mask_geometry(mask, affine):
-    mask=np.asarray(mask,bool); affine=np.asarray(affine,float)
-    if mask.ndim!=3 or affine.shape!=(4,4) or not np.isfinite(affine).all() or abs(np.linalg.det(affine[:3,:3]))<1e-9:
-        raise ValueError('Invalid mask geometry')
-    n=int(mask.sum())
-    if n<100 or n>8_000_000:
-        raise ValueError('Invalid foreground count')
-    idx=np.argwhere(mask)
-    sample=idx[::max(1,int(np.ceil(n/100000)))]
-    world=sample @ affine[:3,:3].T + affine[:3,3]
-    center=world.mean(0)
-    eig,axes=np.linalg.eigh(np.cov((world-center).T))
-    if eig.min()<=0:
-        raise ValueError('Degenerate 3D foreground')
-    # Columns minor, intermediate, major. Sign is arbitrary; no laterality inferred.
-    extent=np.ptp((world-center)@axes,axis=0)
-    border=any(np.take(mask,[0,-1],axis=ax).any() for ax in range(3))
-    ratio=float(extent[0]/extent[2])
-    return dict(volume_mm3=float(n*abs(np.linalg.det(affine[:3,:3]))),
-                minor_mm=float(extent[0]),intermediate_mm=float(extent[1]),major_mm=float(extent[2]),
-                depth_to_major=ratio,touches_border=bool(border)),center,axes
+    return blocks.geometry(mask, affine)
 
 
-def canonical(mask,affine,center,axes):
-    # output depth, intermediate, long axis; center/pose from 3D truth only for controlled validation.
-    inv=np.linalg.inv(affine); matrix=inv[:3,:3]@axes*GRID_MM
-    offset=inv[:3,:3]@(center-axes@(np.array(GRID)//2*GRID_MM))+inv[:3,3]
-    return affine_transform(mask.astype(np.uint8),matrix,offset=offset,output_shape=GRID,order=0,prefilter=False)>0
+def canonical(mask, affine, center, axes):
+    return blocks.canonical(mask, affine, center, axes, GRID, GRID_MM)
 
 
 def overlap(a,b):
@@ -105,14 +83,11 @@ def inspect(row):
                 spacing_mm=';'.join(map(str,np.linalg.norm(b.affine[:3,:3],axis=0))),units_assumed_mm='unknown' in units)
     if row['split']=='test':
         return record,None,None,None,None # header only; no held-out voxels
-    if np.prod(b.shape,dtype=np.int64)>300_000_000:
-        raise ValueError('Mask exceeds memory safety limit')
-    arr=np.asanyarray(b.dataobj)
-    if not np.isin(arr,[0,1,255]).all():
-        raise ValueError('Unexpected consensus mask labels: '+str(row['mask']))
-    mask=arr>0
-    geo,center,axes=mask_geometry(mask,b.affine); record.update(geo)
-    return record,mask,b.affine,center,axes
+    with blocks.open_native(row['mask'], b, OUT) as proxy:
+        geo,center,axes=mask_geometry(proxy,b.affine)
+        record.update(geo)
+        truth=canonical(proxy,b.affine,center,axes) if row['split']=='val' else None
+    return record,truth,b.affine,center,axes
 
 
 def fit_prior(rows):
@@ -127,7 +102,8 @@ def fit_prior(rows):
         raise ValueError('Invalid training ratios')
     return dict(fit_split='train',folds=[1,2,3],test_pixels_read=False,n_train_patients=len(ratios),
         depth_to_major_quantiles=dict(zip(('p10','p50','p90'),map(float,np.quantile(ratios,[.1,.5,.9])))),
-        model='parametric loft; patient-balanced minor/major prior; excludes border-touching masks')
+        model='parametric loft; patient-balanced minor/major prior; excludes border-touching masks',
+        geometry_method='native_blockwise_exact_moments')
 
 
 def write_csv(path,rows):
@@ -139,10 +115,13 @@ def write_csv(path,rows):
 def main():
     p=argparse.ArgumentParser(description=__doc__); p.add_argument('--root',type=Path,default=DATA); args=p.parse_args()
     rows=pair_files(args.root); OUT.mkdir(parents=True,exist_ok=True)
-    inventory=[]
-    for r in rows:
-        info,*_=inspect(r); inventory.append(info)
-        print(r['split'],r['patient']+r['side'],flush=True)
+    inventory=[]; validation_truths={}
+    for i,r in enumerate(rows,1):
+        print(f'[{i}/{len(rows)}] {r["split"]} {r["patient"]+r["side"]}',flush=True)
+        info,truth,*_=inspect(r); inventory.append(info)
+        if truth is not None:
+            validation_truths[(r['patient'],r['side'])]=(info,truth)
+        print('  OK',info['shape'],flush=True)
     write_csv(OUT/'inventory.csv',inventory)
     prior=fit_prior(inventory)
     manifest=args.root.parent/'download_manifest.json'
@@ -153,8 +132,7 @@ def main():
     for row in rows:
         if row['split']!='val':
             continue
-        info,mask,aff,center,axes=inspect(row)
-        truth=canonical(mask,aff,center,axes)
+        info,truth=validation_truths[(row['patient'],row['side'])]
         if any(np.take(truth,[0,-1],axis=i).any() for i in range(3)):
             raise ValueError('Canonical validation grid truncates a kidney')
         mid=GRID[0]//2; observed=truth[mid]
@@ -168,7 +146,7 @@ def main():
     report=dict(train_patients=len({r['patient'] for r in rows if r['split']=='train'}),
         val_patients=len({r['patient'] for r in rows if r['split']=='val'}),test_patients=len({r['patient'] for r in rows if r['split']=='test'}),
         prior=prior,validation='oracle central PCA plane of a 3D reference, one slice only supplied to estimator',
-        test_pixels_read=False,results={})
+        test_pixels_read=False,geometry_method='native_blockwise_exact_moments',block_voxels=blocks.BLOCK_VOXELS,results={})
     for model in ('fixed_demo','prior_p50'):
         chosen=[r for r in metrics if r['model']==model]
         by_patient={p:[r['dice'] for r in chosen if r['patient']==p] for p in sorted({r['patient'] for r in chosen})}

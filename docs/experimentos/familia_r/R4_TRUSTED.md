@@ -57,7 +57,20 @@ de um paciente permanecem no mesmo conjunto. O código falha se a
 estrutura, nomes, contagem ou divisões diferirem; não tenta adivinhar.
 
 As dimensões físicas do rim são estimadas por PCA dos voxels de
-primeiro plano (amostragem determinística de até 100 mil pontos).
+primeiro plano. A implementação revisada processa as máscaras em
+blocos de até 1 milhão de voxels e calcula momentos e extensões
+projetadas a partir de todos os voxels nativos, sem subamostragem.
+Máscaras .nii.gz são descompactadas temporariamente, uma por vez,
+no disco de results/family_r_03/; o arquivo temporário é removido
+ao sair do processamento normal ou por exceção. É necessário
+espaço livre para uma máscara descompactada; o código verifica a
+disponibilidade antes de iniciar. As máscaras originais não mudam.
+Somente a grade canônica da validação é mantida em memória após a
+leitura da máscara. A limitação anterior de 300 milhões de voxels
+por volume e de 8 milhões de voxels de primeiro plano foi removida
+em favor da leitura limitada por bloco. O inventário e o relatório
+registram a nova metodologia; os resultados podem diferir da versão
+amostrada anterior.
 O prior inicial é a razão entre extensão do eixo menor e do eixo
 maior. Calcula-se a mediana por paciente de treino, excluindo máscaras
 que tocam as bordas (possível truncamento). P10/P50/P90 são quantis
@@ -117,3 +130,15 @@ A leitura NIfTI e o download oficial ainda precisam ser verificados
 no ambiente com acesso autorizado. Enviar inicialmente somente
 summary.json, shape_prior.json, validation.csv e o log de eventuais
 erros; não enviar ZIP, volumes ou identificação de pacientes.
+
+### Testes da leitura em blocos
+
+    .venv\Scripts\python.exe -m pytest tests/test_trusted_blocks.py tests/test_trusted_r4.py -v
+
+Os cinco novos testes com máscaras sintéticas/proxies verificam os
+momentos e extensões nativos, a reamostragem equivalente ao SciPy,
+a rejeição de rótulos inválidos, a reserva dos voxels de teste e a
+limpeza da descompressão temporária. Os testes locais não utilizaram
+os arquivos TRUSTED reais nem a biblioteca NIfTI real (o ambiente
+de teste utilizou um proxy simulado). Executar novamente a preparação
+na máquina com os dados; não é necessário repetir o download.
