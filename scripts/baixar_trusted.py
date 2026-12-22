@@ -43,12 +43,19 @@ def metadata(session):
     if len(files) != 1:
         raise ValueError('Expected one ZIP; inspect the official page before continuing')
     f = files[0]
+    # Figshare API v2 uses snake_case; retain compatibility with camelCase metadata.
+    url = f.get('download_url') or f.get('downloadUrl')
+    if not isinstance(url, str) or not url.strip():
+        raise ValueError('Figshare metadata has no download_url; inspect the official record')
+    parsed = urlparse(url)
     md5 = (f.get('computed_md5') or f.get('supplied_md5') or '').lower()
     if (not re.fullmatch(r'[0-9a-f]{32}', md5) or int(f['size']) <= 0
             or Path(f['name']).name != f['name'] or '/' in f['name'] or '\\' in f['name']
-            or urlparse(f['downloadUrl']).scheme != 'https'):
+            or parsed.scheme != 'https' or not parsed.hostname
+            or parsed.username is not None or parsed.password is not None
+            or f.get('is_link_only', False)):
         raise ValueError('Invalid publisher file metadata')
-    return dict(id=f['id'], name=f['name'], size=int(f['size']), md5=md5, url=f['downloadUrl'], record=PAGE)
+    return dict(id=f['id'], name=f['name'], size=int(f['size']), md5=md5, url=url, record=PAGE)
 
 
 def checked_download(session, spec, folder, attempts=5):

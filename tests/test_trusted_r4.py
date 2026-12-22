@@ -92,3 +92,36 @@ def test_grouped_prior_and_physical_geometry():
     assert info['minor_mm']<info['major_mm']
     truth=prep.canonical(mask,affine,c,axes)
     assert truth.shape==prep.GRID and truth[prep.GRID[0]//2].any()
+
+
+class MetadataSession:
+    def __init__(self, file):
+        self.file = file
+    def get(self, url, **kwargs):
+        assert url == dl.API
+        response = Response(b'', 200, {})
+        response.json = lambda: {'id': 27981050, 'version': 1, 'files': [self.file]}
+        return response
+
+
+@pytest.mark.parametrize('field', ['download_url', 'downloadUrl'])
+def test_figshare_metadata_download_url(field):
+    url = 'https://ndownloader.figshare.com/files/123'
+    file = dict(id=123, name='trusted.zip', size=1024, computed_md5='a'*32, is_link_only=False)
+    file[field] = url
+    spec = dl.metadata(MetadataSession(file))
+    assert spec == dict(id=123, name='trusted.zip', size=1024, md5='a'*32, url=url, record=dl.PAGE)
+
+
+@pytest.mark.parametrize('url', [None, '', 123, 'http://example.test/file', 'https:///file', 'https://user:pass@example.test/file'])
+def test_figshare_metadata_invalid_download_url(url):
+    file = dict(id=123, name='trusted.zip', size=1024, computed_md5='a'*32, download_url=url)
+    with pytest.raises(ValueError, match='metadata|download_url'):
+        dl.metadata(MetadataSession(file))
+
+
+def test_figshare_metadata_link_only_rejected():
+    file = dict(id=123, name='trusted.zip', size=1024, computed_md5='a'*32,
+                download_url='https://example.test/file', is_link_only=True)
+    with pytest.raises(ValueError, match='metadata'):
+        dl.metadata(MetadataSession(file))
