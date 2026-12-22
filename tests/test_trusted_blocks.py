@@ -90,3 +90,36 @@ def test_temp_decompression_cleanup(monkeypatch,tmp_path):
     with b.open_native(path,native,tmp_path) as proxy:
         assert paths[-1].exists() and proxy is native.dataobj
     assert not paths[-1].exists() and path.exists()
+
+
+@pytest.mark.parametrize('bad', [2., 127., -0.01, np.nan, np.inf, -np.inf])
+def test_reject_invalid_consensus_values(bad):
+    values=np.array([0.,1.,bad],dtype=np.float64).reshape(3,1,1)
+    with pytest.raises(ValueError,match='labels'):
+        b.read_binary(values,np.zeros(3,dtype=int),np.array(values.shape))
+
+
+def test_threshold_and_rounding_and_byte_values():
+    values=np.array([-1e-7,0.,1e-7,.49,.5,.51,1.-1e-7,1.+1e-7,255.,255.+1e-4]).reshape(10,1,1)
+    actual=b.read_binary(values,np.zeros(3,dtype=int),np.array(values.shape)).ravel()
+    assert actual.tolist()==[False,False,False,False,True,True,True,True,True,True]
+
+
+def test_fractional_consensus_geometry_and_resampling():
+    mask,aff=case(); binary=mask>0
+    values=np.where(binary,.9999999,.0000001).astype(np.float32)
+    values[0,0,0]=.49
+    values[11,14,17]=.50
+    proxy=LimitedProxy(values,137)
+    g,c,axes=b.geometry(proxy,aff,budget=137)
+    reference,rc,ra=b.geometry(binary,aff,budget=137)
+    assert g['foreground_voxels']==int(binary.sum())
+    assert g['volume_mm3']==reference['volume_mm3']
+    assert np.allclose(c,rc) and np.allclose(axes,ra)
+    assert g['mask_intermediate_voxels']==2
+    assert g['mask_nonexact_voxels']==values.size
+    assert g['mask_255_voxels']==0
+    assert g['mask_threshold']==.5
+    assert g['mask_value_min']==float(values.min()) and g['mask_value_max']==float(values.max())
+    grid=(39,41,45)
+    assert np.array_equal(b.canonical(proxy,aff,c,axes,grid,1.3,budget=137),b.canonical(binary,aff,c,axes,grid,1.3,budget=137))

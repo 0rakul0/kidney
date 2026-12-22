@@ -9,6 +9,10 @@ import tempfile
 import numpy as np
 
 BLOCK_VOXELS = 1_000_000
+MASK_THRESHOLD = 0.5
+VALUE_EPS = 1e-5
+BYTE_EPS = 1e-3
+MASK_POLICY = 'normalized_ge_0.5_or_255'
 
 
 def tile_shape(shape, budget):
@@ -22,20 +26,41 @@ def tile_shape(shape, budget):
     return np.array(steps, dtype=np.int64)
 
 
-def read_binary(proxy, start, steps):
+def read_binary(proxy, start, steps, audit=None):
+    """Decode consensus values consistently for geometry and canonical sampling.
+
+    TRUSTED's resiz_nparray(..., binary=True) uses threshold 0.5.
+    Allow normalized fractions and tiny endpoint rounding errors; retain
+    legacy 255 foreground encoding. Never interpret arbitrary labels as tissue.
+    """
     stop = np.minimum(np.asarray(proxy.shape), start + steps)
     a = np.asarray(proxy[tuple(slice(int(x), int(y)) for x, y in zip(start, stop))])
-    if not ((a == 0) | (a == 1) | (a == 255)).all():
-        raise ValueError('Unexpected consensus mask labels (expected 0, 1 or 255)')
-    return a > 0
+    lo, hi = float(a.min()), float(a.max())
+    if not np.isfinite(lo) or not np.isfinite(hi) or lo < -VALUE_EPS:
+        raise ValueError(f'Unexpected consensus mask labels at block {start.tolist()}: range [{lo}, {hi}], dtype={a.dtype}')
+    byte = None
+    if hi > 1 + VALUE_EPS:
+        byte = np.isclose(a, 255, rtol=0, atol=BYTE_EPS)
+        bad = (a > 1 + VALUE_EPS) & ~byte
+        if bad.any():
+            sample = a[bad][:8].tolist()
+            raise ValueError(f'Unexpected consensus mask labels at block {start.tolist()}: range [{lo}, {hi}], dtype={a.dtype}, examples={sample}; expected normalized 0..1 or foreground 255')
+    if audit is not None:
+        audit['mask_value_min'] = min(audit['mask_value_min'], lo)
+        audit['mask_value_max'] = max(audit['mask_value_max'], hi)
+        audit['mask_intermediate_voxels'] += int(np.count_nonzero((a > VALUE_EPS) & (a < 1 - VALUE_EPS)))
+        audit['mask_nonexact_voxels'] += int(np.count_nonzero((a != 0) & (a != 1) & (a != 255)))
+        if byte is not None:
+            audit['mask_255_voxels'] += int(np.count_nonzero(byte))
+    return a >= MASK_THRESHOLD
 
 
-def foreground_blocks(proxy, steps):
+def foreground_blocks(proxy, steps, audit=None):
     # NIfTI stores its first axis contiguously; advance the third axis last in storage.
     ranges = [range(0, n, int(s)) for n, s in zip(proxy.shape, steps)]
     for z, y, x in product(ranges[2], ranges[1], ranges[0]):
         start = np.array([x, y, z], dtype=np.int64)
-        mask = read_binary(proxy, start, steps)
+        mask = read_binary(proxy, start, steps, audit)
         if mask.any():
             yield np.argwhere(mask) + start
 
@@ -51,7 +76,11 @@ def geometry(proxy, affine, budget=BLOCK_VOXELS):
     cross = np.zeros((3, 3), np.float64)
     border = False
     hi_index = np.asarray(proxy.shape) - 1
-    for idx in foreground_blocks(proxy, steps):
+    audit = dict(mask_value_min=np.inf, mask_value_max=-np.inf,
+                 mask_intermediate_voxels=0, mask_nonexact_voxels=0,
+                 mask_255_voxels=0, mask_threshold=MASK_THRESHOLD,
+                 mask_value_policy=MASK_POLICY)
+    for idx in foreground_blocks(proxy, steps, audit):
         n += len(idx)
         border = border or bool(((idx == 0) | (idx == hi_index)).any())
         p = idx.astype(np.float64)
@@ -77,7 +106,7 @@ def geometry(proxy, affine, budget=BLOCK_VOXELS):
     record = dict(volume_mm3=float(n * abs(np.linalg.det(A))),
                   minor_mm=float(extent[0]), intermediate_mm=float(extent[1]), major_mm=float(extent[2]),
                   depth_to_major=float(extent[0] / extent[2]), touches_border=border,
-                  foreground_voxels=n, geometry_method='native_blockwise_exact_moments')
+                  foreground_voxels=n, geometry_method='native_blockwise_exact_moments', **audit)
     return record, center, axes
 
 

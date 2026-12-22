@@ -142,3 +142,29 @@ limpeza da descompressão temporária. Os testes locais não utilizaram
 os arquivos TRUSTED reais nem a biblioteca NIfTI real (o ambiente
 de teste utilizou um proxy simulado). Executar novamente a preparação
 na máquina com os dados; não é necessário repetir o download.
+
+### Decodificação de máscaras de consenso (R4b)
+
+O código de referência dos autores (IRCAD/trusted_code_nsd,
+src/trusted_datapaper_ds/dataprocessing/data.py, funções fuse_masks e
+resiz_nparray) utiliza STAPLE, MaxFlow e reamostragem trilinear com
+limiar de binarização 0,5. A política revisada aceita valores
+normalizados entre 0 e 1 (inclusive fracionários), com tolerância
+numérica de 1e-5 nos extremos, e mantém compatibilidade com a
+codificação 255 de foreground (tolerância 1e-3). A regra é >=0,5.
+Não são aceitos outros rótulos, valores não finitos nem escalas
+arbitrárias. Não há normalização pelo máximo de cada bloco.
+
+A mesma regra é aplicada às duas passagens de geometria e à
+reamostragem canônica. O inventário registra mínimo, máximo,
+contagens de valores intermediários e não exatamente binários,
+foreground 255, dtype armazenado, slope/intercept NIfTI e política
+de limiar. Valores intermediários não são automaticamente
+interpretados como probabilidades calibradas. Os originais
+permanecem intactos. O fold reservado continua sendo lido apenas
+pelo cabeçalho. Se houver outro erro de rótulo, o log informa
+arquivo, bloco, faixa, tipo e exemplos quando aplicável.
+
+O teste do 206L real ainda depende da execução local. O relato
+original não contém seus valores; a revisão corrige a suposição
+de igualdade exata, sem pressupor que a máscara seja válida.

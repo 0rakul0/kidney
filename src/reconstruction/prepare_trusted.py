@@ -84,9 +84,15 @@ def inspect(row):
     if row['split']=='test':
         return record,None,None,None,None # header only; no held-out voxels
     with blocks.open_native(row['mask'], b, OUT) as proxy:
-        geo,center,axes=mask_geometry(proxy,b.affine)
-        record.update(geo)
-        truth=canonical(proxy,b.affine,center,axes) if row['split']=='val' else None
+        record.update(mask_storage_dtype=str(getattr(proxy, 'dtype', 'unknown')),
+                      mask_slope=float(getattr(proxy, 'slope', 1.0)),
+                      mask_intercept=float(getattr(proxy, 'inter', 0.0)))
+        try:
+            geo,center,axes=mask_geometry(proxy,b.affine)
+            record.update(geo)
+            truth=canonical(proxy,b.affine,center,axes) if row['split']=='val' else None
+        except ValueError as exc:
+            raise ValueError(f"{row['mask'].name}: storage_dtype={record['mask_storage_dtype']}, slope={record['mask_slope']}, intercept={record['mask_intercept']}; {exc}") from exc
     return record,truth,b.affine,center,axes
 
 
@@ -103,7 +109,7 @@ def fit_prior(rows):
     return dict(fit_split='train',folds=[1,2,3],test_pixels_read=False,n_train_patients=len(ratios),
         depth_to_major_quantiles=dict(zip(('p10','p50','p90'),map(float,np.quantile(ratios,[.1,.5,.9])))),
         model='parametric loft; patient-balanced minor/major prior; excludes border-touching masks',
-        geometry_method='native_blockwise_exact_moments')
+        geometry_method='native_blockwise_exact_moments', mask_value_policy=blocks.MASK_POLICY, mask_threshold=blocks.MASK_THRESHOLD)
 
 
 def write_csv(path,rows):
@@ -122,6 +128,8 @@ def main():
         if truth is not None:
             validation_truths[(r['patient'],r['side'])]=(info,truth)
         print('  OK',info['shape'],flush=True)
+        if 'mask_value_min' in info:
+            print(f"  mask range [{info['mask_value_min']:.9g}, {info['mask_value_max']:.9g}]; nonexact={info['mask_nonexact_voxels']}; intermediate={info['mask_intermediate_voxels']}",flush=True)
     write_csv(OUT/'inventory.csv',inventory)
     prior=fit_prior(inventory)
     manifest=args.root.parent/'download_manifest.json'
