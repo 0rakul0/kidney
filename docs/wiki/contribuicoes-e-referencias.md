@@ -36,7 +36,7 @@ A forma estimada 3D é uma extensão opcional, não o objetivo principal.
 | Especialistas/atenção | Jacobs1991MoE; Shazeer2017MoE; Vaswani2017Attention; Liu2022ConvNeXt; Liu2021Swin; Zuo2025RenalAttention | Especialistas com semântica explícita córtex, medula, CEC, interfaces (auxiliar, não tecido). Roteamento espacial; todos os quatro são computados, não alegar MoE esparso. |
 | Atlas anatômico | Wang2013MultiAtlas; Farneback2003 | Doadores treino-only e exclusão de exame/fold; registro afim, similaridade forma/textura, deformação limitada; prior nos logits. Não é a implementação do joint label fusion original. |
 | Memória e cooperação | MoE/atenção e multi-atlas acima | G6c–G6g: memória compartilhada, atenção local/global entre pares sem autoconsulta, resíduos limitados e inicialização nula, contexto contínuo individual vs média vs zero. Hipótese original de integração; benefício G6g ainda não demonstrado. |
-| Avaliação | Dice1945; Jaccard1912; Taha2015Metrics; Salehi2017Tversky; Lin2017Focal; Kervadec2021Boundary; Loshchilov2019AdamW | Partições por exame, predição de cápsula OOF no treino, leitores A1/A2, votos suaves, sementes pareadas, bootstrap por exame; perdas e controles documentados. |
+| Avaliação | Dice1945; Jaccard1901; Jaccard1912; Taha2015Metrics; Salehi2017Tversky; Lin2017Focal; Kervadec2021Boundary; Loshchilov2019AdamW | Partições por exame, predição de cápsula OOF no treino, leitores A1/A2, votos suaves, sementes pareadas, bootstrap por exame; perdas e controles documentados. |
 | Ecogenicidade | Manley2001; Moghazi2005; Araujo2020; Beutler2024SRI; Zhao2025Echogenicity; Athavale2021; Chen2023; Ge2022; Qin2024Fibrosis | Medidas locais córtex/CEC pareadas por profundidade aproximada, ROIs revisáveis; H1a quantifica efeito de máscaras na intensidade/textura em comparação com discordância humana. Sem rótulo histológico suficiente, não afirmar detecção de fibrose. |
 | Radiômica | Haralick1973; Zwanenburg2020IBSI; BlandAltman1986 | Descritores definidos, discretização fixa, sensibilidade à erosão e cobertura; não afirmar conformidade integral IBSI. |
 | Forma 3D | Cootes1995ASM; Leventon2000Shape; Ndzimbong2025TRUSTED; TRUSTEDData2025; Warfield2004STAPLE | R4a/b taper paramétrico, R4c PCA de SDF com treino por paciente, simetria em profundidade, restrição do corte. Não reconstruir paciente a partir de uma imagem sem pose. R5a visualização complementar. |
@@ -72,7 +72,9 @@ e histológica, sem confundir opacidade com diagnóstico.
 
 Arquivo editável: [sbc-template.bib](../../artigo/artigo_base/sbc-template.bib).
 Foram preservadas as 69 entradas históricas e adicionadas 21
-entradas metodológicas. A tabela é um índice integral das 90
+entradas metodológicas, além de três entradas recuperadas da versão
+histórica SBBD (Jaccard1901, Lima2021DataLakeSaude e Constantino2022SBBD).
+A tabela é um índice integral das 93
 entradas dessa versão do BibTeX, não uma revisão sistemática. Os trabalhos
 centrais novos e relacionados acima foram conferidos nas fontes indicadas.
 As entradas legadas são preservadas conforme o artigo e requerem revisão
@@ -172,6 +174,14 @@ que toda entrada do catálogo foi utilizada em um experimento.
 | Loshchilov2019AdamW | 2019 | Decoupled Weight Decay Regularization | [Fonte](https://openreview.net/forum?id=Bkg6RiCqY7) |
 | Lin2017Focal | 2017 | Focal Loss for Dense Object Detection | [Fonte](https://arxiv.org/abs/1708.02002) |
 | Kervadec2021Boundary | 2021 | Boundary Loss for Highly Unbalanced Segmentation | [DOI](https://doi.org/10.1016/j.media.2020.101851) |
+| Lima2021DataLakeSaude | 2021 | Uma proposta de data lake para pesquisa em saúde a partir de data pools multicêntricos interoperáveis | [Fonte histórica](https://sol.sbc.org.br/index.php/sbbd/article/view/17900) |
+| Constantino2022SBBD | 2022 | Segmentação e Classificação Semântica de Trechos de Diários Oficiais Usando Aprendizado Ativo | [DOI](https://doi.org/10.5753/sbbd.2022.224656) |
+| Jaccard1901 | 1901 | Étude comparative de la distribution florale dans une portion des Alpes et du Jura | [DOI](https://doi.org/10.5169/seals-266450) |
+
+As duas referências SBBD de engenharia de dados/aprendizado ativo
+foram recuperadas do artigo histórico; as páginas não puderam ser
+reabertas nesta revisão. A referência de Jaccard de 1901 teve título
+e DOI conferidos no arquivo da ETH. A versão histórica permanece intacta.
 
 ## Fontes de software / implementação
 
