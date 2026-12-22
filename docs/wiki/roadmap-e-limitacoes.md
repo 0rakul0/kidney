@@ -260,3 +260,11 @@ A validação de desenvolvimento já foi reutilizada; uma nova coorte
 independente é necessária para sustentar generalização do AC-MoE.
 Ver [consolidação e referências](contribuicoes-e-referencias.md) e
 [H1a](../experimentos/familia_h/H1a.md).
+
+## Marco seguinte — H1b (22/12/2026)
+
+G6g e H1a concluídos em desenvolvimento. H1b implementado:
+comparar os três braços G6g com G3b nos mesmos casos/leitores
+e medir omissões relativas à intensidade cortical e à cápsula.
+G6h será decidido após esse diagnóstico. Não requer nova rede,
+não usa teste nem visualização 3D. Ver [protocolo H1b](../experimentos/familia_h/H1b.md).

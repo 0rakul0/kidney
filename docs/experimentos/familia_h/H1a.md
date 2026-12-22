@@ -31,3 +31,16 @@ Usa a primeira imagem de validação na ordem do nome (sem escolher pelo resulta
 ## Próximos passos
 
 G6g: auditoria e avaliação dos três braços; G6h: só depois comparar refinamento cortical com baseline congelado e supervisão explícita para desconhecidos. Avaliar não só IoU/Dice, mas viés e disponibilidade de medidas. H2: comparação córtex/medula e protocolo córtex/CEC já existente, referências hepática/esplênica apenas quando visíveis e qualificadas, controle de profundidade e aquisição. H3: distribuição espacial no plano observado e robustez. G7: avaliação congelada do protocolo existente; para variantes novas, nova coorte independente, pois validação orientou escolhas e houve exposição qualitativa prévia a exemplo de teste da cápsula. Estudo clínico exige dados de função renal e/ou histologia, governança e validação próprios.
+
+## Resultados de desenvolvimento recebidos (22/12/2026)
+
+49 pares completos/39 exames, três sementes. Na comparação de
+casos comuns sem erosão, MAE G3b médio dos dois leitores e A2-A1,
+respectivamente: intensidade média 4,839 e 5,247; P90 6,765 e
+6,474; desvio padrão 3,613 e 2,826. Viés médio G3b: área
+-1392,862 pixels, intensidade média -1,600, P90 -3,671,
+desvio -2,224. A auditoria H1a foi executada pelo pesquisador;
+os erros enviados reproduzem esses agregados. Resultados
+exploratórios, sem prova de equivalência ou diagnóstico.
+Próximo passo: [H1b](H1b.md) com as máscaras G6g arquivadas
+e análise espacial de omissões.

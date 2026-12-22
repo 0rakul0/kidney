@@ -199,3 +199,15 @@ SciPy, Nibabel, Plotly e scikit-image. Documentação:
 [scikit-image](https://scikit-image.org/docs/stable/).
 As versões de execução devem vir dos protocolos/ambiente, não da versão
 atual da documentação.
+
+## Atualização experimental — H1b
+
+G6g e H1a foram executados pelo pesquisador, e os resultados
+de desenvolvimento estão registrados em [G6g](../experimentos/familia_g/G6g.md)
+e [H1a](../experimentos/familia_h/H1a.md). O benefício da memória
+individual vs média ainda é incerto na métrica primária. A próxima
+contribuição metodológica a testar é a análise pareada da propagação
+do erro geométrico para o MAE de intensidade, textura e heterogeneidade,
+com contabilidade de omissões e de pixels não anotados:
+[H1b](../experimentos/familia_h/H1b.md). Não se confunde com validação
+de fibrose; a biblioteca de referências existente permanece aplicável.

@@ -146,3 +146,15 @@ Houve exposição qualitativa prévia a uma imagem identificada
 como teste de cápsula; o G7 permanece intacto. A validação já
 orientou escolhas anteriores; reservar nova coorte independente
 para avaliação final das variantes desenvolvidas.
+
+## Resultados de desenvolvimento recebidos (22/12/2026)
+
+Consenso suave, 49 imagens/39 exames, três sementes. IoU cortical
+G3b/none/mean/individual: 42,532/43,183/43,209/43,295%.
+IoU média: 55,189/55,592/55,663/55,694%. Individual vs G3b:
++0,504 p.p. na IoU média, IC95% [0,111; 0,975]; individual vs
+mean: +0,031 [-0,013; 0,080]. Ganho da personalização ainda
+incerto na métrica primária. Não promover modelo com base apenas
+na sobreposição. Ver [H1b](../familia_h/H1b.md) para medir o efeito
+sobre os descritores corticais antes do G6h. Não houve novo acesso
+ao teste; avaliação externa continua necessária.
