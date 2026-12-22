@@ -265,3 +265,14 @@ Para reproduzir o pipeline e os principais scripts, consulte [Execução e repro
 ## Conteúdo consolidado na wiki
 
 Os antigos relatórios técnicos de `docs/` foram incorporados às páginas temáticas da wiki e removidos do repositório para evitar duplicação. Para aprofundamento, use a navegação da [Wiki](README.md), especialmente as páginas de scripts e histórico metodológico.
+
+## H2a — Auditoria experimental das razões internas
+
+Ver [protocolo H2a](../experimentos/familia_h/H2a.md).
+Compara G3b e os três G6g com os leitores A1/A2 em intensidades
+originais, usando médias globais e médias com pesos comuns por
+linha de imagem, nas relações córtex/CEC e córtex/medula.
+É um ensaio separado das ROIs circulares da Curadoria Web.
+Não confundir coordenada vertical com profundidade acústica
+calibrada, nem razão interna com índice hepatorrenal ou
+esplenorrenal. Não gerar medidas de órgãos sem referência.

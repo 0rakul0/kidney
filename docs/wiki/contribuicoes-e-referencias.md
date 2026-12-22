@@ -223,3 +223,19 @@ G6h.1 isola essa política em dois refinadores idênticos e H1c
 reavalia as medidas quantitativas. Ver
 [G6h.1](../experimentos/familia_g/G6h1.md). Não afirmar causalidade,
 equivalência ou diagnóstico de fibrose. Sem novo teste acessado.
+
+## Avanço G6h.2a / H2a
+
+G6h.1 e H1c concluídos sem ganho final. A supervisão parcial sob
+essa configuração não demonstrou benefício. Não apagar esse
+resultado negativo. [G6h.2a](../experimentos/familia_g/G6h2a.md)
+separa diagnóstico de seleção e aprendizado, sem novo treino.
+[H2a](../experimentos/familia_h/H2a.md) testa razões internas e
+pareamento por linha, mantendo a variabilidade entre anotadores
+e a disponibilidade das medidas explícitas. A literatura
+Manley2001, Beutler2024SRI, Moghazi2005 e
+ONeill2014RenalRelevantRadiology já está na bibliografia.
+O pareamento por linha é uma escolha experimental própria, não
+uma técnica clínica validada. A contribuição pretendida é a
+avaliação da propagação do erro de máscaras para medidas relativas
+com suporte comparável. Resultados reais ainda pendentes.

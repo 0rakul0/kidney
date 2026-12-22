@@ -279,3 +279,14 @@ H1c integrado mede Dice/IoU e atributos com casos pareados.
 Aguardando auditoria de spatial.csv e treinamento real.
 G6h.2/refinamento adicional e cápsula ficam condicionados a resultados.
 Ver [G6h.1](../experimentos/familia_g/G6h1.md).
+
+## G6h.2a e H2a — frentes paralelas
+
+G6h.1/H1c concluído sem benefício nas métricas finais. G6g_individual
+continua a referência cooperativa. [G6h.2a](../experimentos/familia_g/G6h2a.md)
+implementado para auditar as épocas, a salvaguarda e as máscaras finais;
+G6h.2b e G6h.3 condicionados ao diagnóstico. Em paralelo,
+[H2a](../experimentos/familia_h/H2a.md) implementado: relações de
+intensidade córtex/CEC e córtex/medula, globais e com suporte vertical
+pareado. Aguardando execução real dos dois novos scripts. H3 e
+validação independente continuam pendentes. 3D permanece opcional.
