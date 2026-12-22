@@ -40,3 +40,14 @@ G6h.2b (recuperação interna) permanece condicionado ao diagnóstico.
 Em paralelo, H2a já está implementado para estudar as medidas que
 interessam ao objetivo principal. Não alterar a cápsula ou treinar
 novo refinador sem verificar os erros. Nenhum novo acesso ao teste.
+
+## Resultado da auditoria real
+
+Seis runs G6h1, quatro épocas treinadas por run, 0/24 com
+ganho de IoU cortical. Todos selecionaram época zero e as
+300 máscaras finais conferem pixel a pixel com G6g_individual.
+Melhores diferenças treinadas entre -1,060 e -0,312 p.p.
+A função de perda diminuiu em todos os runs, mas sem ganho
+geométrico de validação. Nenhum ganho bloqueado pela salvaguarda.
+Não relaxar a restrição com essa justificativa. Próximo ensaio:
+[G6h.2b](G6h2b.md), sem novo treinamento.

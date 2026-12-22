@@ -239,3 +239,17 @@ O pareamento por linha é uma escolha experimental própria, não
 uma técnica clínica validada. A contribuição pretendida é a
 avaliação da propagação do erro de máscaras para medidas relativas
 com suporte comparável. Resultados reais ainda pendentes.
+
+## Avanço após G6h.2a e H2a
+
+G6h.1 sem ganho confirmado pela seleção de época zero e
+identidade pixel a pixel. Não reivindicar benefício da perda
+parcial. H2a mostrou estimativas relativas com erros da ordem
+da discrepância humana, sem equivalência, e baixa cobertura
+de córtex/CEC pareado. Implementados [G6h.2b](../experimentos/familia_g/G6h2b.md),
+[H2b](../experimentos/familia_h/H2b.md) e [H3a](../experimentos/familia_h/H3a.md).
+São ensaios exploratórios próprios de recuperação seletiva,
+pareamento limitado por geometria e avaliação regional 2D,
+apoiados nos métodos e referências anteriores. Nenhuma alegação
+de algoritmo universal inédito, eficácia clínica ou resultado
+real antes de executar o dataset. A família R permanece extra.

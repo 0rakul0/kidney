@@ -290,3 +290,17 @@ G6h.2b e G6h.3 condicionados ao diagnóstico. Em paralelo,
 intensidade córtex/CEC e córtex/medula, globais e com suporte vertical
 pareado. Aguardando execução real dos dois novos scripts. H3 e
 validação independente continuam pendentes. 3D permanece opcional.
+
+## G6h.2b, H2b e H3a — avanço sem novo treinamento
+
+G6h.2a concluído: seis seleções de época zero, 0/24 épocas
+treinadas com ganho e 300 máscaras finais idênticas. H2a
+concluído, com cobertura limitada para córtex/CEC pareado.
+[G6h.2b](../experimentos/familia_g/G6h2b.md) investiga recuperação
+seletiva 0->1; [H2b](../experimentos/familia_h/H2b.md) amplia o
+suporte vertical com tolerâncias limitadas; [H3a](../experimentos/familia_h/H3a.md)
+mede intensidade regional no plano observado. Os três ensaios
+estão implementados; execução real pendente. Sem promoção de
+checkpoints. A recuperação extracapsular permanece pendente.
+Executar os três com o módulo cortical_next_audit sem argumentos
+ou separadamente com --stage recovery/h2b/h3.

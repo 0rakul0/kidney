@@ -276,3 +276,14 @@ linha de imagem, nas relações córtex/CEC e córtex/medula.
 Não confundir coordenada vertical com profundidade acústica
 calibrada, nem razão interna com índice hepatorrenal ou
 esplenorrenal. Não gerar medidas de órgãos sem referência.
+
+## H2b e H3a
+
+H2a indicou baixa cobertura de pareamento córtex/CEC (18/49
+casos comuns) e cobertura quase integral de córtex/medula (48/49).
+O método global continua preservado. [H2b](../experimentos/familia_h/H2b.md)
+acrescenta pareamento limitado a linhas próximas (2% e 5% da
+altura da cápsula prevista) e compara erros em casos comuns.
+[H3a](../experimentos/familia_h/H3a.md) estuda terços geométricos
+do córtex observado e gera um mapa de intensidade 2D.
+Não há mapa de doença, extensão 3D ou calibração clínica.

@@ -103,3 +103,15 @@ O runner foi compilado; a execução integrada no dataset real está
 pendente. Resultados são exploratórios, sem prova de associação
 com fibrose. H3 investigará a distribuição espacial cortical 2D,
 qualidade de aquisição e heterogeneidade, sem exigir a família R.
+
+## Resultado real recebido
+
+Razão pareada com erosão 1: cobertura comum 18/49 córtex/CEC
+e 48/49 córtex/medula. MAE G6g_individual 8,407/13,391 p.p.;
+entre leitores 11,001/15,851 p.p., sem prova de equivalência.
+Na amostra comum a global e pareado, MAE global 4,945/12,576
+e viés global -2,309/-4,585 vs pareado -0,562/+0,857 p.p.
+O pareamento reduz viés, não MAE. Preservar ambos. A auditoria
+recebida reproduziu os agregados, mas o complete.json do H2a
+não foi enviado; o H2b confere o selo local antes de medir.
+Ver [H2b](H2b.md).
