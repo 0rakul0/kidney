@@ -1,5 +1,15 @@
 # Um Pipeline de Visao Computacional para Analise de Achados Hiperecogenicos em Ultrassonografia Renal
 
+## Rodada cortical atual: validação integrada
+
+Para verificar os arquivos locais e executar H3b, H4a.1 e G6h.3a, use
+`.venv\Scripts\python.exe validar_perfil_cortical.py` na raiz do projeto.
+O comando registra resultados parciais, preserva execuções anteriores e gera
+um pacote de agregados. H4a.1 corrige a identificação da erosão dos descritores
+relativos em uma nova saída, `results/family_h_08`.
+Veja [execução e diagnóstico](docs/experimentos/validacao_cortical.md) e
+[protocolo H4a.1](docs/experimentos/familia_h/H4a1.md).
+
 ## Autoria
 
 **Autor principal**

@@ -1,5 +1,16 @@
 # H4a — Consolidação do perfil quantitativo cortical
 
+## Atualização de rastreabilidade (23/12/2026)
+
+Para novas rodadas, utilizar [H4a.1](H4a1.md), com saída em
+`results/family_h_08`. O produtor e os arquivos H4a em `family_h_07`
+permanecem preservados. No H4a, os nove descritores relativos eram
+calculados corretamente a partir de H2b com erosão de um pixel, mas seus
+erros, resumos e contrastes eram identificados como `erosion=0`.
+H4a.1 corrige esse metadado para `erosion=1`, explicita a unidade do erro
+e revalida os indicadores escalares H3b com as cápsulas manuais atuais.
+Essa correção não demonstra melhoria de desempenho ou validação clínica.
+
 ## Objetivo
 
 Reunir atributos corticais em uma unidade de observação
