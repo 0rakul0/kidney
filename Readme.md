@@ -1,6 +1,19 @@
 # Um Pipeline de Visao Computacional para Analise de Achados Hiperecogenicos em Ultrassonografia Renal
 
-## Rodada cortical atual: validação integrada
+## Rodada cortical atual: propagação da cápsula
+
+Com H4a.1 e G6h.3a concluídas, execute
+`.venv\Scripts\python.exe validar_propagacao_capsular.py` na raiz do projeto.
+A G6h.3b compara `native04`, `prob_035`, `prob_030` e o controle `band_only`
+nos quatro modelos intrarrenais e nas três sementes, com pesos congelados.
+Cada cápsula alimenta o recorte, os guias, o contexto e o suporte da inferência;
+a geometria de medição dos 41 descritores permanece fixada em `native04`.
+O resultado só é concluído após reproduzir as máscaras e os perfis de referência.
+A nova saída fica em `results/family_g_14`, com diagnóstico e pacote de agregados
+em `results/capsule_propagation_validation`. Não há promoção automática de modelo.
+Veja o [protocolo G6h.3b e os comandos de execução](docs/experimentos/familia_g/G6h3b.md).
+
+## Etapas de origem: validação integrada
 
 Para verificar os arquivos locais e executar H3b, H4a.1 e G6h.3a, use
 `.venv\Scripts\python.exe validar_perfil_cortical.py` na raiz do projeto.
