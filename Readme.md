@@ -4,12 +4,16 @@
 
 Com a G6h.3b concluída, execute
 `.venv\Scripts\python.exe auditar_propagacao_capsular.py` na raiz do projeto.
-A G6h.3c usa CPU e as predições já salvas para localizar córtex recuperado,
+A G6h.3c usa as predições já salvas para localizar córtex recuperado,
 acertos perdidos e erros conhecidos, preservando as regiões sem anotação.
-Não há novo treinamento, inferência da rede ou necessidade de CUDA.
-Abra `results/family_g_15/viewer.html` para comparar os mapas por exame,
+O padrão agora usa **CUDA** para as operações de máscaras, contagens espaciais
+e mapas de transição. A leitura dos arquivos, a geometria e os relatórios
+continuam na CPU. Não há novo treinamento ou inferência da rede.
+Abra `results/family_g_15_cuda/viewer.html` para comparar os mapas por exame,
 modelo, cápsula, leitor e seed. Os 41 descritores são reutilizados com as
 mesmas coortes da G6h.3b; as tabelas identificam as medidas indisponíveis.
+O modo `--device cpu` mantém a implementação anterior e sua saída em
+`results/family_g_15`. As duas execuções ficam em pastas independentes.
 
 Veja o [protocolo e os comandos G6h.3c](docs/experimentos/familia_g/G6h3c.md)
 e a [análise da rodada G6h.3b de 24/12/2026](docs/experimentos/familia_g/G6h3b_resultados_20261224.md).

@@ -4,7 +4,9 @@
 
 Localizar, por imagem e por exame, os ganhos, as perdas e as indisponibilidades
 observados na [G6h.3b](G6h3b.md). A auditoria utiliza as predições já salvas em
-`results/family_g_14`; sua saída fica separada, em `results/family_g_15`.
+`results/family_g_14`. A execução padrão usa CUDA e grava uma saída separada,
+em `results/family_g_15_cuda`. A implementação anterior em CPU continua
+disponível por `--device cpu`, com saída em `results/family_g_15`.
 
 A pergunta é: **a expansão recuperou córtex na faixa nova, modificou acertos na
 região original ou alterou a composição dos descritores?** O registro dos
@@ -12,8 +14,9 @@ região original ou alterou a composição dos descritores?** O registro dos
 etapa: os ganhos contra A2 coexistem com perda de precisão contra A1, alterações
 internas da segmentação e piora de algumas medidas espaciais.
 
-A implementação foi verificada com testes sintéticos. **A execução integrada
-da G6h.3c com o dataset real ainda precisa ser validada na máquina que contém as
+A implementação inclui verificações sintéticas de paridade entre
+as operações Torch e a referência NumPy. **A execução CUDA integrada com o
+dataset real ainda precisa ser validada na máquina que contém a GPU e as
 saídas completas.** Não há resultado real novo da G6h.3c documentado aqui.
 
 ## Desenho preservado
@@ -28,7 +31,8 @@ saídas completas.** Não há resultado real novo da G6h.3c documentado aqui.
 | Predições de origem | 16 combinações de modelo/cápsula × 3 seeds × 50 imagens: 2.400 máscaras salvas. |
 | Geometria espacial | Setores derivados de `native04`, comuns aos braços e leitores. |
 | Descritores | Os 41 valores por perfil já produzidos na G6h.3b são reutilizados. |
-| Computação | CPU; não carrega redes, checkpoints em memória, PyTorch ou CUDA. |
+| Computação padrão | PyTorch/CUDA nas operações de máscaras, contagens e transições; CPU na leitura, geometria e relatórios. |
+| Alternativa explícita | `--device cpu` preserva a implementação NumPy e os resultados anteriores. |
 | Decisão de modelo | Nenhuma promoção, retreinamento ou substituição de checkpoint. |
 | Natureza da análise | Exploratória; mantém o registro de exposição prévia da coorte. |
 
@@ -36,6 +40,38 @@ O produtor recalcula as contagens espaciais a partir das máscaras salvas e das
 anotações. **Ele não reexecuta a rede e não recalcula os 41 descritores a partir
 da imagem.** Para estes últimos, valida a integridade da fonte, a coorte, o
 esquema e a disponibilidade dos valores; depois recalcula erros e agregações.
+
+## Execução em CUDA e equivalência dos resultados
+
+O caminho CUDA transfere para a GPU os arrays necessários a uma comparação,
+calcula as operações booleanas das máscaras, as contagens por região e o mapa
+de transições, e devolve as contagens e o mapa final à CPU. As reduções usam
+inteiros de 64 bits; as razões e os deltas usam a mesma aritmética da referência
+NumPy depois da transferência. Não há precisão mista ou arredondamento de
+contagens para ponto flutuante.
+
+Os setores continuam sendo definidos pela geometria de `native04` na CPU,
+com o mesmo algoritmo da etapa anterior. A leitura e verificação dos PNGs,
+os hashes, a reutilização dos 41 descritores, a agregação por exame e a escrita
+dos CSVs/HTML também permanecem na CPU. Assim, o uso da GPU não muda o desenho
+científico nem exige treinar ou carregar novamente um modelo.
+
+A memória da GPU é usada por comparação, sem acumular todas as predições do
+estudo no dispositivo. Na GPU de 8 GB do projeto, o consumo efetivo ainda
+precisa ser observado e depende da resolução das imagens e da memória livre.
+O tempo total também depende da leitura dos arquivos e da produção dos PNGs;
+a implementação não pressupõe um ganho fixo de velocidade.
+
+Na preparação de uma execução nova, o código verifica a disponibilidade do
+CUDA e executa uma verificação sintética de paridade com a referência CPU, incluindo
+contagens, métricas, mapas e geometria indisponível. O protocolo registra o
+dispositivo, as versões e o resultado dessa verificação. Falta de CUDA ou erro
+na GPU é reportado; o modo solicitado não muda silenciosamente para CPU.
+
+Os cinco módulos da implementação CPU permanecem preservados. O caminho CUDA
+usa módulos próprios e registra seus hashes além dos hashes da referência.
+As pastas `family_g_15` e `family_g_15_cuda` têm selos independentes, permitindo
+preservar e coletar um resultado CPU anterior mesmo depois desta atualização.
 
 ## Fontes e verificações
 
@@ -78,12 +114,13 @@ git pull --ff-only origin main
 ```
 
 O arquivo pode ser executado **sem argumentos no PyCharm**, usando o
-interpretador da `.venv`. O script determina a raiz pelo seu próprio caminho;
+interpretador da `.venv`. Esse comando seleciona **CUDA por padrão**. O script
+determina a raiz pelo seu próprio caminho;
 não depende do diretório de trabalho escolhido na IDE. Se o projeto estiver
 em `D:\kidney` ou em outra pasta, use essa instalação. `G:` é o caminho
 recebido na rodada de 24/12/2026, não uma unidade fixada no código.
 
-Para verificar os pré-requisitos sem produzir a auditoria:
+Para verificar os pré-requisitos CUDA sem produzir a auditoria:
 
 ```powershell
 .\.venv\Scripts\python.exe auditar_propagacao_capsular.py --check-only
@@ -95,23 +132,41 @@ Para conferir e reunir novamente os agregados de uma auditoria já completa:
 .\.venv\Scripts\python.exe auditar_propagacao_capsular.py --collect-only
 ```
 
-Uma auditoria nova usa NumPy, SciPy, OpenCV e Pillow, em CPU. A coleta de uma
-auditoria já pronta usa a biblioteca padrão do Python; dispensa o dataset e
-essas dependências científicas, mas precisa das saídas locais completas, de
-seus selos e do código correspondente. Nenhum dos modos exige CUDA ou executa
-um modelo.
+Uma auditoria CUDA nova usa NumPy, SciPy, OpenCV, Pillow e uma instalação do
+PyTorch com CUDA funcional na `.venv`. O preflight distingue ausência do
+PyTorch, indisponibilidade de CUDA e erro de inicialização/operação da GPU.
+Ter a placa instalada não substitui essa conferência do ambiente Python.
 
-Se `family_g_15` já estiver completo, a chamada confere essa saída e retorna
-`verified`; não refaz a análise dos pixels. Uma pasta `family_g_15.building`
-indica trabalho parcial e é preservada. Antes de repetir, confira se existe
-outro processo ativo; depois de encerrá-lo, preserve ou renomeie a pasta
-parcial para inspeção. Não remova resultados anteriores para forçar aceitação.
+Para executar explicitamente a implementação anterior em CPU:
+
+```powershell
+.\.venv\Scripts\python.exe auditar_propagacao_capsular.py --device cpu
+```
+
+Para coletar uma saída CPU anterior, sem produzir a auditoria CUDA:
+
+```powershell
+.\.venv\Scripts\python.exe auditar_propagacao_capsular.py --device cpu --collect-only
+```
+
+A coleta de uma auditoria já pronta usa a biblioteca padrão do Python;
+dispensa o dataset, PyTorch e CUDA, mas precisa das saídas locais completas,
+de seus selos e do código correspondente. O modo padrão coleta a pasta CUDA;
+`--device cpu` seleciona a pasta CPU. Ambos preservam a ausência de uma nova
+execução de modelos.
+
+Se a pasta selecionada já estiver completa, a chamada confere essa saída e
+retorna `verified`; não refaz a análise dos pixels nem a verificação sintética CUDA. Uma pasta
+`family_g_15_cuda.building` — ou `family_g_15.building` no modo CPU — indica
+trabalho parcial e é preservada. Antes de repetir, confira se existe outro
+processo ativo; depois de encerrá-lo, preserve ou renomeie a pasta parcial
+para inspeção. Não remova resultados anteriores para forçar aceitação.
 
 ## Saídas e pacote de coleta
 
 ### Resultado científico local
 
-| Arquivo em `results/family_g_15` | Conteúdo |
+| Arquivo em `results/family_g_15_cuda` | Conteúdo |
 | --- | --- |
 | `viewer.html` e `assets/` | Visualizador local e imagens/máscaras de apoio em PNG. |
 | `spatial_metrics.csv` | Contagens e métricas por imagem, modelo, candidata, seed, leitor e setor. |
@@ -128,6 +183,8 @@ parcial para inspeção. Não remova resultados anteriores para forçar aceitaç
 | `source_replay.csv` | Contagens das verificações de origem e da sobreposição recalculada. |
 | `feature_dictionary.csv` | Campos, unidades, unidades dos erros e definições herdadas. |
 | `protocol.json` e `complete.json` | Protocolo e selo da saída completa. |
+
+O modo CPU mantém os mesmos nomes de tabelas em `results/family_g_15`.
 
 O painel inclui agregações dos descritores por exame, calculadas no mesmo
 conjunto comum das tabelas científicas. A seleção visual contém **oito
@@ -148,13 +205,19 @@ completas nem definir um escore combinado.
 
 ### Diagnóstico de cada chamada
 
-Cada execução cria `results/capsule_spatial_validation/<rodada>/` com:
+Cada chamada CUDA cria `results/capsule_spatial_cuda_validation/<rodada>/`
+com:
 
 - `execution.log`.
 - `preflight.json`.
 - `run_report.json`.
-- `capsule_spatial_bundle.zip`, quando uma saída completa foi verificada e a
+- `capsule_spatial_cuda_bundle.zip`, quando uma saída completa foi verificada e a
   coleta terminou.
+
+Com `--device cpu`, o diagnóstico anterior continua em
+`results/capsule_spatial_validation/<rodada>/`, com
+`capsule_spatial_bundle.zip`. O nome e o caminho do pacote identificam qual
+implementação produziu ou verificou a saída.
 
 O ZIP exporta somente seis tabelas agregadas — `audit_summary.csv`,
 `descriptor_summary.csv`, `feature_availability.csv`, `exclusion_summary.csv`,
@@ -169,10 +232,10 @@ integral dos metadados.
 
 | Estado no relatório | Significado |
 | --- | --- |
-| `completed` | Uma auditoria CPU nova foi produzida e verificada. |
+| `completed` | Uma auditoria nova foi produzida e verificada no dispositivo selecionado. |
 | `verified` | Uma saída completa existente foi verificada; não houve nova análise dos pixels. |
 | `ready` | O modo `--check-only` confirmou pré-requisitos; não produziu a auditoria. |
-| `blocked_inputs` | Faltam dependências ou fontes; consultar o preflight. |
+| `blocked_inputs` | Faltam dependências, CUDA funcional ou fontes; consultar o preflight. |
 | `missing_output` | A coleta foi solicitada antes de existir uma auditoria completa. |
 | `incomplete_output` | A pasta `.building` foi preservada; a etapa não está completa. |
 | `failed` | A validação ou produção encontrou uma inconsistência. |
@@ -183,11 +246,12 @@ garante, por si só, que o ZIP tenha sido criado; verifique também
 
 ## Como usar o visualizador
 
-Abra `results/family_g_15/viewer.html` no navegador, mantendo a pasta `assets`
+Abra `results/family_g_15_cuda/viewer.html` no navegador, mantendo a pasta `assets`
 ao lado. Não é necessário um servidor web. Os painéis apresentam a imagem
 original, a referência manual, a segmentação `native04`, a candidata, a faixa
 nova e as transições corticais. É possível filtrar por exame, modelo,
 candidata, seed e leitor, ajustar a transparência e inspecionar os setores.
+No modo CPU, abra `results/family_g_15/viewer.html`.
 
 As imagens e máscaras conservam suas dimensões nativas. O navegador apenas
 desenha os recursos exportados; não redefine as medidas científicas. O setor
@@ -300,13 +364,21 @@ componentes provocou uma mudança e não constitui diagnóstico de fibrose.
 
 ## Código e verificação sintética
 
-- [Núcleo espacial](../../../src/segmentation/experiments/capsule_spatial.py).
+- [Referência espacial NumPy](../../../src/segmentation/experiments/capsule_spatial.py).
+- [Backend Torch/CUDA](../../../src/segmentation/experiments/capsule_spatial_torch.py).
 - [Diagnóstico dos perfis](../../../src/segmentation/experiments/capsule_spatial_profile.py).
-- [Produtor](../../../src/segmentation/experiments/capsule_spatial_audit.py).
+- [Produtor CUDA](../../../src/segmentation/experiments/capsule_spatial_cuda_audit.py).
+- [Produtor CPU preservado](../../../src/segmentation/experiments/capsule_spatial_audit.py).
 - [Visualizador](../../../src/segmentation/experiments/capsule_spatial_viewer.py).
-- [Runner e coleta](../../../src/segmentation/experiments/capsule_spatial_validation.py).
+- [Runner e coleta CUDA](../../../src/segmentation/experiments/capsule_spatial_cuda_validation.py).
+- [Runner e coleta CPU preservados](../../../src/segmentation/experiments/capsule_spatial_validation.py).
 
 Os testes cobrem transições corretas versus erros conhecidos e desconhecidos,
 ganho/perda simultâneos, regiões vazias, entradas inválidas, coorte completa,
-ausências, unidades, pesos por exame e validação do visualizador/runner. Eles
-não substituem a execução com os arquivos reais.
+ausências, unidades, pesos por exame e validação do visualizador/runner. O
+caminho Torch acrescenta comparações com a referência NumPy e verificação de
+paridade, enquanto os testes de orquestração isolam a seleção do dispositivo,
+as saídas e a coleta. Os testes que exigem hardware CUDA são identificados
+como ignorados quando esse hardware não está disponível. Não se deve relatar
+esses casos como testes CUDA aprovados; a validação na GPU e nos arquivos
+reais continua necessária.
