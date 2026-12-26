@@ -82,3 +82,8 @@ Thumbs.db
 /dataset_aumentado
 /results
 *.zip
+
+# Local A3 curation data (images, patient-linked metadata, SQLite)
+/annotations/a3_web_session/
+/annotations/a3_web/
+/annotations/a3/
