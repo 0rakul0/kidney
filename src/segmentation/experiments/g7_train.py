@@ -69,7 +69,14 @@ def run(arm,seed,epochs,root,a3_root):
     resume=out/"resume.pth"
     summary=out/"summary.json"
     if out.exists():
-        if not protocol.is_file() or json.loads(protocol.read_text())!=meta:
+        if not protocol.is_file():
+            raise ValueError("Existing run has no protocol: "+str(out))
+        stored=json.loads(protocol.read_text())
+        # The previous trainer differs only by export integration. Preserve
+        # its original protocol/hash for existing checkpoints and results.
+        compatible=dict(meta,code_sha256=dict(meta["code_sha256"],
+            **{"g7_train.py":"52ef4c742ceb74755679d2f6732aa35a39d2dd6556a50d037639a6f786d82919"}))
+        if stored!=meta and stored!=compatible:
             raise ValueError("Existing run protocol differs; use a new --root: "+str(out))
         if summary.exists():
             done=json.loads(summary.read_text())
@@ -178,8 +185,11 @@ def main():
     p.add_argument("--root",type=Path,default=ROOT)
     p.add_argument("--a3-root",type=Path,default=A3_ROOT)
     a=p.parse_args()
-    for seed in (42,123,2026) if a.all_seeds else (a.seed,):
+    from .g7_export import export_results
+    seeds=(42,123,2026) if a.all_seeds else (a.seed,)
+    for seed in seeds:
         run(a.arm,seed,a.epochs,a.root,a.a3_root)
+    export_results(a.root,a.arm,seeds)
 
 if __name__=="__main__":
     main()
