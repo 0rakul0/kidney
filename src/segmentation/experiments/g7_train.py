@@ -8,6 +8,9 @@ import torch
 from . import distill_native_inner as d, human_consensus as human
 from .anatomical_fusion import GuidedFamily, pack_guides
 from .family_f import FamilyF
+from .family_hybrid import specialist_losses
+from .g5_g6_experiments import atomic_torch, readers_for
+from .g6f_topology import metric_rows
 from .g7_model import G7Family
 from .a3_review import ROOT as A3_ROOT, load_review
 
@@ -57,11 +60,15 @@ def run(arm,seed,epochs,root,a3_root):
             raise ValueError("G7c requires approved A3 training annotations")
     out.mkdir(parents=True,exist_ok=False)
     extra,paired=human.prepare(cases,out)
+    refs,reader_hashes=readers_for(cases)
     meta=dict(arm=arm,seed=seed,width=width,perception=perception,epochs=epochs,
         a3_hashes=hashes,base_sha256=d.digest(best),folds_sha256=d.digest(SOURCE/"folds.csv"),
         guide_sha256=d.digest(gd/"guides.npz"),test_access=False,batch=1,
         selection="A1 native full-image mean foreground IoU",precision="fp32",
-        perception_input="legacy CLAHE channel",lr=.0003)
+        perception_input="legacy CLAHE channel",lr=.0003,
+        reader_hashes=reader_hashes, selection_includes_epoch_zero=True,
+        code_sha256={n:d.digest(Path(__file__).with_name(n)) for n in ("g7_train.py","g7_model.py","g7_perception.py","a3_review.py")},
+        loss="soft Dice + 0.1 expert supervision + 0.01 correction L1")
     (out/"protocol.json").write_text(json.dumps(meta,indent=2))
     o.set_seed(seed)
     base=GuidedFamily(FamilyF(8),"G3b",.5)
@@ -83,8 +90,10 @@ def run(arm,seed,epochs,root,a3_root):
                     b=y
                 g=pack_guides([guides[i]],x.shape[-2:],x.device)
                 opt.zero_grad(set_to_none=True)
-                z=net(x,[tuple(inputs[i].shape[1:])],guide=g)
+                z,aux=net(x,[tuple(inputs[i].shape[1:])],guide=g,return_aux=True)
                 loss=human.human_dice(z,y,b,valid,"soft")
+                loss=loss+.1*specialist_losses(aux,z,y,b,valid,x[:,2]>.5,5)["train_experts"]
+                loss=loss+.01*aux["delta"].abs().sum()/(4*(x[:,2]>.5).sum().clamp_min(1))
                 if not torch.isfinite(loss):
                     raise ValueError("Nonfinite loss")
                 loss.backward()
@@ -99,23 +108,22 @@ def run(arm,seed,epochs,root,a3_root):
                 h,w=inputs[i].shape[1:]
                 z=net(x,[(h,w)],guide=g)
                 pred=d.full_labels(z[0,:,:h,:w].softmax(0).cpu(),cases[i])
-                truth=cases[i][3]
-                row=dict(filename=cases[i][0]["filename"],exam=cases[i][0]["exam_id"])
-                for c,label in enumerate(("cortex","medulla","cec"),1):
-                    p,t=pred==c,truth==c
-                    row[label+"_iou"]=float((p&t).sum()/max(1,(p|t).sum()))
-                    row[label+"_dice"]=float(2*(p&t).sum()/max(1,p.sum()+t.sum()))
-                row["mean_foreground_iou"]=float(np.mean([row[k+"_iou"] for k in ("cortex","medulla","cec")]))
-                rows.append(row)
-        score=float(np.mean([r["mean_foreground_iou"] for r in rows]))
+                rows.extend(metric_rows(pred,cases[i],refs[i],arm,seed))
+                if epoch==0:
+                    baseline=base(x,[(h,w)],guide=g)
+                    if not torch.equal(z,baseline):
+                        raise ValueError("Epoch zero must exactly replay frozen backbone")
+        score=float(np.mean([r["mean_foreground_iou"] for r in rows if r["reference"]=="A1_50"]))
+        if not np.isfinite(score):
+            raise ValueError("Invalid validation score")
         o.write_csv(out/f"val_{epoch}.csv",rows)
         history.append(dict(epoch=epoch,mean_foreground_iou=score))
         o.write_csv(out/"history.csv",history)
         print(arm,seed,epoch,score,flush=True)
-        if epoch and score>best_score:
+        if score>best_score:
             best_score=score
             selected=epoch
-            torch.save({k:v for k,v in net.state_dict().items() if not k.startswith("base.")},out/"best_adapter.pth")
+            atomic_torch(out/"best_adapter.pth",{k:v.detach().cpu() for k,v in net.state_dict().items() if not k.startswith("base.")})
     (out/"summary.json").write_text(json.dumps(dict(epoch=selected,mean_foreground_iou=best_score,
         sha256=d.digest(out/"best_adapter.pth")),indent=2))
 
