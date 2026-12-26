@@ -1033,6 +1033,10 @@ class CurationStore:
             "metadados_imagem": self.image_metadata_summary(item, image_id),
             "diagnostico": self.diagnostic_summary(item, image_id, brightness_meter),
             "image_url": f"/api/media/{image_id}/image",
+            "a3_comparison": ({"url": f"/api/media/{image_id}/a3_comparison",
+                "paired": item.get("paired") == "1",
+                "disputed_pixels": int(item.get("disputed_pixels", "0"))}
+                if item.get("comparison_path") and item.get("origem_visual") == "A3_KidneyUS_train" else None),
             "layers": {
                 name: (
                     f"/api/media/{image_id}/{name}?reviewer={reviewer}&model={model}"
@@ -1716,6 +1720,19 @@ class CurationHandler(BaseHTTPRequestHandler):
                 if len(parts) != 5:
                     raise ValueError("Caminho de mídia inválido.")
                 image_id, kind = unquote(parts[3]), parts[4]
+                if kind == "a3_comparison":
+                    item = self.store.by_id.get(image_id, {})
+                    source = self.store._resolve_path(item.get("comparison_path", ""))
+                    if (item.get("origem_visual") != "A3_KidneyUS_train" or source is None
+                        or not source.is_file()
+                        or not source.resolve().is_relative_to(self.store.manifest_path.resolve().parent / "initial")):
+                        self.send_json({"error": "Comparacao A3 indisponivel."}, HTTPStatus.NOT_FOUND)
+                        return
+                    import hashlib
+                    if hashlib.sha256(source.read_bytes()).hexdigest() != item.get("comparison_sha256"):
+                        raise ValueError("Comparacao A3 alterada.")
+                    self.send_file(source, "image/png")
+                    return
                 if kind == "image":
                     view_mode = query.get("view", ["original"])[0].strip() or "original"
                     if view_mode not in {"original", "clahe", "superres", "superres_clahe"}:
