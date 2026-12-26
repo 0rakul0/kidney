@@ -7,7 +7,7 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 from .cooperative_moe import capture, block, zero_head, PeerAttention, pool, pooled, pose
-from .g7_perception import perception_maps
+from .g7_perception_cuda import perception_maps
 
 
 class G7Family(nn.Module):
