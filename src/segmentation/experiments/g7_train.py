@@ -9,7 +9,7 @@ from . import distill_native_inner as d, human_consensus as human
 from .anatomical_fusion import GuidedFamily, pack_guides
 from .family_f import FamilyF
 from .family_hybrid import specialist_losses
-from .g5_g6_experiments import atomic_torch, readers_for
+from .g5_g6_experiments import atomic_torch, atomic_json, readers_for
 from .g6f_topology import metric_rows
 from .g7_model import G7Family
 from .a3_review import ROOT as A3_ROOT, load_review
@@ -26,8 +26,6 @@ def run(arm,seed,epochs,root,a3_root):
     if not torch.cuda.is_available() or epochs<1:
         raise ValueError("Require CUDA and positive epochs")
     out=root/f"{arm}_s{seed}"
-    if out.exists():
-        raise FileExistsError(f"Preserve existing run: {out}")
     cases,inputs,_=d.read_native(SOURCE,check_student=False)
     train=[i for i,c in enumerate(cases) if c[0]["split"]=="train"]
     val=[i for i,c in enumerate(cases) if c[0]["split"]=="val"]
@@ -58,8 +56,6 @@ def run(arm,seed,epochs,root,a3_root):
                 hashes[row["filename"]]=hashlib.sha256(y.tobytes()).hexdigest()
         if not revisions:
             raise ValueError("G7c requires approved A3 training annotations")
-    out.mkdir(parents=True,exist_ok=False)
-    extra,paired=human.prepare(cases,out)
     refs,reader_hashes=readers_for(cases)
     meta=dict(arm=arm,seed=seed,width=width,perception=perception,epochs=epochs,
         a3_hashes=hashes,base_sha256=d.digest(best),folds_sha256=d.digest(SOURCE/"folds.csv"),
@@ -69,18 +65,57 @@ def run(arm,seed,epochs,root,a3_root):
         reader_hashes=reader_hashes, selection_includes_epoch_zero=True,
         code_sha256={n:d.digest(Path(__file__).with_name(n)) for n in ("g7_train.py","g7_model.py","g7_perception.py","a3_review.py")},
         loss="soft Dice + 0.1 expert supervision + 0.01 correction L1")
-    (out/"protocol.json").write_text(json.dumps(meta,indent=2))
+    protocol=out/"protocol.json"
+    resume=out/"resume.pth"
+    summary=out/"summary.json"
+    if out.exists():
+        if not protocol.is_file() or json.loads(protocol.read_text())!=meta:
+            raise ValueError("Existing run protocol differs; use a new --root: "+str(out))
+        if summary.exists():
+            done=json.loads(summary.read_text())
+            if d.digest(out/"best_adapter.pth")!=done["sha256"]:
+                raise ValueError("Completed adapter checksum mismatch")
+            print("Already completed:",out,flush=True)
+            return
+    else:
+        out.mkdir(parents=True,exist_ok=False)
+        atomic_json(protocol,meta)
+    extra,paired=human.prepare(cases,out)
     o.set_seed(seed)
     base=GuidedFamily(FamilyF(8),"G3b",.5)
     base.load_state_dict(torch.load(best,map_location="cpu",weights_only=True))
     net=G7Family(base,width,perception).cuda()
     opt=torch.optim.AdamW([p for p in net.parameters() if p.requires_grad],lr=.0003)
-    rng=torch.Generator().manual_seed(seed)
+    def adapter_state():
+        return {k:v.detach().cpu().clone() for k,v in net.state_dict().items() if not k.startswith("base.")}
+    def restore_adapter(state):
+        if state.keys()!=adapter_state().keys():
+            raise ValueError("Resume adapter keys mismatch")
+        net.load_state_dict(state,strict=False)
     history=[]
     best_score=-1.
-    for epoch in range(epochs+1):
+    selected=0
+    best_state=None
+    start=0
+    if resume.exists():
+        saved=torch.load(resume,map_location="cpu",weights_only=True)
+        if saved["protocol_sha256"]!=d.digest(protocol):
+            raise ValueError("Resume protocol checksum mismatch")
+        restore_adapter(saved["adapter"])
+        opt.load_state_dict(saved["optimizer"])
+        history=saved["history"]
+        best_score,selected,best_state=saved["best_score"],saved["selected"],saved["best_state"]
+        start=saved["epoch"]+1
+        if not 1<=start<=epochs+1 or [r["epoch"] for r in history]!=list(range(start)):
+            raise ValueError("Invalid resume history")
+        for e in range(start):
+            if not (out/f"val_{e}.csv").is_file():
+                raise ValueError("Missing completed epoch metrics")
+        print("Resuming:",out,"epoch",start,flush=True)
+    for epoch in range(start,epochs+1):
         if epoch:
             net.train()
+            rng=torch.Generator().manual_seed(seed+1000*epoch)
             for j in torch.randperm(len(train),generator=rng).tolist():
                 i=train[j]
                 x,y,valid=o.collate([inputs[i]])
@@ -118,24 +153,33 @@ def run(arm,seed,epochs,root,a3_root):
             raise ValueError("Invalid validation score")
         o.write_csv(out/f"val_{epoch}.csv",rows)
         history.append(dict(epoch=epoch,mean_foreground_iou=score))
-        o.write_csv(out/"history.csv",history)
-        print(arm,seed,epoch,score,flush=True)
         if score>best_score:
             best_score=score
             selected=epoch
-            atomic_torch(out/"best_adapter.pth",{k:v.detach().cpu() for k,v in net.state_dict().items() if not k.startswith("base.")})
-    (out/"summary.json").write_text(json.dumps(dict(epoch=selected,mean_foreground_iou=best_score,
-        sha256=d.digest(out/"best_adapter.pth")),indent=2))
+            best_state=adapter_state()
+        atomic_torch(resume,dict(epoch=epoch,adapter=adapter_state(),optimizer=opt.state_dict(),
+            history=history,best_score=best_score,selected=selected,best_state=best_state,
+            protocol_sha256=d.digest(protocol)))
+        o.write_csv(out/"history.csv",history)
+        print(arm,seed,epoch,score,flush=True)
+    if best_state is None:
+        raise ValueError("Missing selected adapter")
+    o.write_csv(out/"history.csv",history)
+    atomic_torch(out/"best_adapter.pth",best_state)
+    atomic_json(summary,dict(epoch=selected,epochs_run=history[-1]["epoch"],mean_foreground_iou=best_score,
+        sha256=d.digest(out/"best_adapter.pth")))
 
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("--arm",choices=tuple(ARMS),default="G7a")
     p.add_argument("--seed",type=int,choices=(42,123,2026),default=42)
     p.add_argument("--epochs",type=int,default=10)
+    p.add_argument("--all-seeds",action="store_true")
     p.add_argument("--root",type=Path,default=ROOT)
     p.add_argument("--a3-root",type=Path,default=A3_ROOT)
     a=p.parse_args()
-    run(a.arm,a.seed,a.epochs,a.root,a.a3_root)
+    for seed in (42,123,2026) if a.all_seeds else (a.seed,):
+        run(a.arm,seed,a.epochs,a.root,a.a3_root)
 
 if __name__=="__main__":
     main()
