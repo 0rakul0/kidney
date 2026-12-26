@@ -1,7 +1,7 @@
 """Bridge the existing Curadoria Web to G7c with a train-only A3 session.
 
 Run from the repository root. No model inference or validation/test images
-are needed. The A1 initialization makes this an assisted review, not an
+are needed. The A1/A2 agreement initialization makes this an assisted review, not an
 independent third annotation.
 """
 import argparse
@@ -16,9 +16,11 @@ from tempfile import TemporaryDirectory
 import cv2
 import numpy as np
 from .a3_review import save_review, load_review, digest
+from .a3_consensus import converge, unresolved, panel
 
-SESSION=Path("annotations/a3_web_session")
-OUTPUT=Path("annotations/a3_web")
+SESSION=Path("annotations/a3_consensus_session")
+OUTPUT=Path("annotations/a3_consensus")
+VERSION="A1_A2_agreement_v1"
 FOLDS=Path("results/native_capsule_04/folds.csv")
 LAYERS=("rim","cortex","medulla","central_echo_complex")
 FIELDS=("mascara_rim_visual","mascara_cortex_visual","mascara_medulla_visual","mascara_central_echo_complex_visual")
@@ -49,7 +51,8 @@ def source_rows():
         if digest(image)!=r["full_sha256"]:
             raise ValueError("Changed original image: "+name)
         image_id="a3__"+hashlib.sha256(name.encode()).hexdigest()[:24]
-        yield r,image_id,path,image,original,cap
+        b,cb,_=o.labels(name,2)
+        yield r,image_id,path,image,original,cap,b,cb
 
 def write_mask(path,mask):
     if not cv2.imwrite(str(path),mask.astype(np.uint8)*255):
@@ -60,7 +63,8 @@ def prepare(session):
     manifest=session/"manifest.csv"
     if manifest.exists():
         expected=json.loads((session/"source.json").read_text())
-        if expected["folds_sha256"]!=file_hash(FOLDS) or expected["manifest_sha256"]!=file_hash(manifest):
+        if (expected.get("initialization")!=VERSION or expected["folds_sha256"]!=file_hash(FOLDS)
+            or expected["manifest_sha256"]!=file_hash(manifest)):
             raise ValueError("Existing A3 session provenance mismatch")
         print("Existing A3 session:",session,flush=True)
         return manifest
@@ -68,14 +72,20 @@ def prepare(session):
         raise ValueError("Incomplete A3 session; choose a new --session")
     session.mkdir(parents=True,exist_ok=True)
     rows=[]
-    for r,image_id,path,image,original,cap in source_rows():
+    for r,image_id,path,image,original,cap,b,cb in source_rows():
         item=session/"initial"/image_id
         item.mkdir(parents=True,exist_ok=False)
-        # Use full-resolution source image and disjoint A1 baseline masks.
-        masks=[cap,*[original==c for c in (1,2,3)]]
+        agreed,candidate,disputed,paired=converge(original,cap,b,cb)
+        masks=[candidate,*[agreed==c for c in (1,2,3)]]
+        comparison=item/"comparison.png"
+        if not cv2.imwrite(str(comparison),panel(image,original,b,agreed,disputed,paired)):
+            raise OSError("Cannot write comparison")
         row=dict(image_id=image_id,origem_visual="A3_KidneyUS_train",imagem_visual=str(path.resolve()),
                  filename=r["filename"],exam_id=r["exam_id"],split="train",
-                 image_sha256=digest(image),original_sha256=digest(original),capsule_sha256=digest(cap))
+                 image_sha256=digest(image),original_sha256=digest(original),capsule_sha256=digest(cap),
+                 a2_sha256=digest(b),capsule_a2_sha256=digest(cb),paired=int(paired),
+                 disputed_pixels=int(disputed.sum()),candidate_pixels=int(candidate.sum()),
+                 comparison_path=str(comparison),comparison_sha256=file_hash(comparison))
         for layer,field,mask in zip(LAYERS,FIELDS,masks):
             target=item/(layer+".png")
             write_mask(target,mask)
@@ -86,11 +96,11 @@ def prepare(session):
         w=csv.DictWriter(f,fieldnames=list(rows[0]))
         w.writeheader(); w.writerows(rows)
     (session/"source.json").write_text(json.dumps(dict(folds_sha256=file_hash(FOLDS),
-        manifest_sha256=file_hash(manifest),count=len(rows),initialization="A1",test_access=False),indent=2))
+        manifest_sha256=file_hash(manifest),count=len(rows),initialization=VERSION,test_access=False),indent=2))
     print("A3 training cases:",len(rows),flush=True)
     return manifest
 
-def approved_labels(image_id,record,image,review,edits,session):
+def approved_labels(image_id,record,image,review,edits,session,disputed):
     if not review or any(review["status_"+layer]!="aceita" for layer in LAYERS):
         return None
     masks=[]
@@ -123,6 +133,9 @@ def approved_labels(image_id,record,image,review,edits,session):
     labels=np.zeros(image.shape,np.uint8)
     for c,part in enumerate(parts,1):
         labels[part]=c
+    remaining=unresolved(labels,cap,disputed)
+    if remaining.any():
+        raise ValueError(f"{image_id}: {int(remaining.sum())} disputed pixels still unlabeled inside approved capsule")
     return labels
 
 def export(session,output,reviewer):
@@ -144,13 +157,17 @@ def export(session,output,reviewer):
         edits={}
         for r in conn.execute("SELECT * FROM mask_edits WHERE reviewer=?",(reviewer,)):
             edits.setdefault(r["image_id"],{})[r["layer"]]=dict(r)
-        for r,image_id,_,image,original,cap in source_rows():
+        for r,image_id,_,image,original,cap,b,cb in source_rows():
             record=mapping[image_id]
             if (record["filename"]!=r["filename"] or record["image_sha256"]!=digest(image)
-                or record["original_sha256"]!=digest(original) or record["capsule_sha256"]!=digest(cap)):
+                or record["original_sha256"]!=digest(original) or record["capsule_sha256"]!=digest(cap)
+                or record["a2_sha256"]!=digest(b) or record["capsule_a2_sha256"]!=digest(cb)):
                 raise ValueError("Source mismatch: "+image_id)
             try:
-                y=approved_labels(image_id,record,image,reviews.get(image_id),edits.get(image_id,{}),session)
+                _,_,disputed,paired=converge(original,cap,b,cb)
+                if int(record["paired"])!=int(paired) or int(record["disputed_pixels"])!=int(disputed.sum()):
+                    raise ValueError("Consensus provenance mismatch: "+image_id)
+                y=approved_labels(image_id,record,image,reviews.get(image_id),edits.get(image_id,{}),session,disputed)
                 if y is not None:
                     approved.append((r["filename"],image,original,y))
             except (ValueError,OSError) as error:
@@ -166,6 +183,9 @@ def export(session,output,reviewer):
         existing=load_review(output,name,image,original)
         if existing is None or not np.array_equal(existing,y):
             save_review(output,name,image,original,y,reviewer)
+    (output/"consensus_manifest.json").write_text(json.dumps(dict(initialization=VERSION,
+        reviewer=reviewer,folds_sha256=file_hash(FOLDS),source_manifest_sha256=file_hash(manifest),
+        approved=[dict(filename=name,labels_sha256=digest(y)) for name,_,_,y in approved]),indent=2))
     print(f"A3 exported: {len(approved)}/234 -> {output}",flush=True)
 
 def main():
