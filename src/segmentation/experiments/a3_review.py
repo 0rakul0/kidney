@@ -2,11 +2,13 @@
 
 Run from repository root. Only development training cases are exposed.
 Keys: 0 background, 1 cortex, 2 medulla, 3 CEC, +/- brush,
-u undo, v overlay, s save approved, n/p navigate, q quit.
+u undo, v overlay, a compare A1, b compare A2, r discard edits,
+s save approved, n/p navigate, q quit.
 """
 import argparse
 import hashlib
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 import cv2
 import numpy as np
@@ -17,7 +19,7 @@ def digest(a):
     return hashlib.sha256(a.tobytes()).hexdigest()
 
 def review_path(root, name):
-    if Path(name).name != name or "/" in name or chr(92) in name:
+    if not name or name in (".","..") or Path(name).name != name or "/" in name or chr(92) in name:
         raise ValueError("Invalid filename")
     return root / (name + ".npz")
 
@@ -38,6 +40,7 @@ def save_review(root, name, image, original, edited, reviewer):
     with temp.open("wb") as f:
         np.savez_compressed(f, labels=edited.astype(np.uint8),
             metadata=json.dumps(dict(filename=name, reviewer=reviewer, approved=True,
+            reviewed_at=datetime.now(timezone.utc).isoformat(),
             image_sha256=digest(image), original_sha256=digest(original), split="train",
             edited_sha256=digest(edited.astype(np.uint8)))))
     temp.replace(path)
@@ -60,7 +63,7 @@ def load_review(root, name, image, original):
 def main():
     from . import train_oof_resolutions as o
     parser = argparse.ArgumentParser()
-    parser.add_argument("--reviewer", required=True)
+    parser.add_argument("--reviewer", default="A3")
     parser.add_argument("--root", type=Path, default=ROOT)
     args = parser.parse_args()
     rows = [r for r in o.read_csv(Path("results/native_capsule_04/folds.csv")) if r["split"]=="train"]
@@ -71,14 +74,21 @@ def main():
     while 0 <= index < len(rows):
         name = rows[index]["filename"]
         image = o.pipe.read_gray(o.FULL/"images"/name)
-        original = o.labels(name)[0]
+        original, capsule, _ = o.labels(name)
+        other = o.labels(name,2)[0]
+        if image.shape!=original.shape or other.shape!=image.shape:
+            raise ValueError("Invalid native annotation geometry: "+name)
         prior = load_review(args.root,name,image,original)
         y = original.copy() if prior is None else prior
         state = dict(label=1, radius=8, overlay=True, drawing=False, dirty=False, last=None)
+        initial = y.copy()
+        comparison = None
         undo = []
         window = "A3 manual review"
         cv2.namedWindow(window,cv2.WINDOW_NORMAL)
         def mouse(event,x,z,flags,param):
+            if comparison is not None:
+                return
             if event==cv2.EVENT_LBUTTONDOWN:
                 undo.append(y.copy())
                 if len(undo)>20: undo.pop(0)
@@ -93,22 +103,28 @@ def main():
         while True:
             view=cv2.cvtColor(image,cv2.COLOR_GRAY2BGR)
             if state["overlay"]:
-                mask=y>0
-                view[mask]=cv2.addWeighted(view,.55,colors[y],.45,0)[mask]
-            cv2.putText(view,f"{index+1}/{len(rows)} class={state['label']} brush={state['radius']} {'UNSAVED' if state['dirty'] else ''}",(8,22),cv2.FONT_HERSHEY_SIMPLEX,.55,(255,255,255),1)
+                shown = original if comparison=="A1" else other if comparison=="A2" else y
+                mask=shown>0
+                view[mask]=cv2.addWeighted(view,.55,colors[shown],.45,0)[mask]
+            cv2.putText(view,f"{index+1}/{len(rows)} {name} {comparison or 'A3'} class={state['label']} brush={state['radius']} {'UNSAVED' if state['dirty'] else ''}",(8,22),cv2.FONT_HERSHEY_SIMPLEX,.55,(255,255,255),1)
             cv2.imshow(window,view)
             key=cv2.waitKey(30)&255
             if key in (48,49,50,51): state["label"]=key-48
             elif key in (43,61): state["radius"]=min(100,state["radius"]+2)
             elif key==45: state["radius"]=max(1,state["radius"]-2)
             elif key==ord("v"): state["overlay"]=not state["overlay"]
-            elif key==ord("u") and undo: y[:]=undo.pop(); state["dirty"]=True
+            elif key==ord("a"): comparison=None if comparison=="A1" else "A1"
+            elif key==ord("b"): comparison=None if comparison=="A2" else "A2"
+            elif key==ord("r"): y[:]=initial; undo.clear(); state["dirty"]=False
+            elif key==ord("u") and undo: y[:]=undo.pop(); state["dirty"]=not np.array_equal(y,initial)
             elif key==ord("s"):
                 save_review(args.root,name,image,original,y,args.reviewer)
+                initial=y.copy()
+                undo.clear()
                 state["dirty"]=False
             elif key in (ord("n"),ord("p"),ord("q")):
                 if state["dirty"]:
-                    print("Save with s, or undo changes before leaving.",flush=True)
+                    print("Save with s, or discard edits with r before leaving.",flush=True)
                     continue
                 if key==ord("q"):
                     cv2.destroyAllWindows()
