@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import time
 from pathlib import Path
 import numpy as np
 import torch
@@ -64,7 +65,10 @@ def run(arm,seed,epochs,root,a3_root):
         perception_input="legacy CLAHE channel",lr=.0003,
         reader_hashes=reader_hashes, selection_includes_epoch_zero=True,
         code_sha256={n:d.digest(Path(__file__).with_name(n)) for n in ("g7_train.py","g7_model.py","g7_perception.py","a3_review.py")},
-        loss="soft Dice + 0.1 expert supervision + 0.01 correction L1")
+        loss="soft Dice + 0.1 expert supervision + 0.01 correction L1",
+        perception_backend="torch_device_v2" if perception else "disabled")
+    if perception:
+        meta["code_sha256"]["g7_perception_cuda.py"]=d.digest(Path(__file__).with_name("g7_perception_cuda.py"))
     protocol=out/"protocol.json"
     resume=out/"resume.pth"
     summary=out/"summary.json"
@@ -72,11 +76,14 @@ def run(arm,seed,epochs,root,a3_root):
         if not protocol.is_file():
             raise ValueError("Existing run has no protocol: "+str(out))
         stored=json.loads(protocol.read_text())
-        # The previous trainer differs only by export integration. Preserve
-        # its original protocol/hash for existing checkpoints and results.
+        # Accept the completed, archived control only: perception was disabled.
+        # Never resume old CPU-map runs with the new feature definitions.
         compatible=dict(meta,code_sha256=dict(meta["code_sha256"],
-            **{"g7_train.py":"52ef4c742ceb74755679d2f6732aa35a39d2dd6556a50d037639a6f786d82919"}))
-        if stored!=meta and stored!=compatible:
+            **{"g7_train.py":"52ef4c742ceb74755679d2f6732aa35a39d2dd6556a50d037639a6f786d82919",
+               "g7_model.py":"c15e7281e90288de2b25a9a7b65d4ff2f987135d485efd9fd0e66fae32013c0b"}))
+        compatible.pop("perception_backend")
+        legacy_control=(arm=="control" and summary.is_file() and stored==compatible)
+        if stored!=meta and not legacy_control:
             raise ValueError("Existing run protocol differs; use a new --root: "+str(out))
         if summary.exists():
             done=json.loads(summary.read_text())
@@ -92,6 +99,7 @@ def run(arm,seed,epochs,root,a3_root):
     base=GuidedFamily(FamilyF(8),"G3b",.5)
     base.load_state_dict(torch.load(best,map_location="cpu",weights_only=True))
     net=G7Family(base,width,perception).cuda()
+    print("Device:",torch.cuda.get_device_name(),"perception:",meta["perception_backend"],flush=True)
     opt=torch.optim.AdamW([p for p in net.parameters() if p.requires_grad],lr=.0003)
     def adapter_state():
         return {k:v.detach().cpu().clone() for k,v in net.state_dict().items() if not k.startswith("base.")}
@@ -120,6 +128,9 @@ def run(arm,seed,epochs,root,a3_root):
                 raise ValueError("Missing completed epoch metrics")
         print("Resuming:",out,"epoch",start,flush=True)
     for epoch in range(start,epochs+1):
+        torch.cuda.synchronize()
+        torch.cuda.reset_peak_memory_stats()
+        tick=time.perf_counter()
         if epoch:
             net.train()
             rng=torch.Generator().manual_seed(seed+1000*epoch)
@@ -159,7 +170,9 @@ def run(arm,seed,epochs,root,a3_root):
         if not np.isfinite(score):
             raise ValueError("Invalid validation score")
         o.write_csv(out/f"val_{epoch}.csv",rows)
-        history.append(dict(epoch=epoch,mean_foreground_iou=score))
+        torch.cuda.synchronize()
+        history.append(dict(epoch=epoch,mean_foreground_iou=score,
+            seconds=time.perf_counter()-tick,peak_mib=torch.cuda.max_memory_allocated()/2**20))
         if score>best_score:
             best_score=score
             selected=epoch
@@ -168,7 +181,8 @@ def run(arm,seed,epochs,root,a3_root):
             history=history,best_score=best_score,selected=selected,best_state=best_state,
             protocol_sha256=d.digest(protocol)))
         o.write_csv(out/"history.csv",history)
-        print(arm,seed,epoch,score,flush=True)
+        print(arm,seed,epoch,score,round(history[-1]["seconds"],1),"s",
+              round(history[-1]["peak_mib"]),"MiB",flush=True)
     if best_state is None:
         raise ValueError("Missing selected adapter")
     o.write_csv(out/"history.csv",history)
