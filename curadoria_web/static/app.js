@@ -887,6 +887,30 @@ async function selectItem(imageId) {
     const item = await request(`/api/item/${encodeURIComponent(imageId)}?${query({ reviewer: reviewer(), model: state.segmentationModel })}`);
     $("image-id").textContent = `ID: ${item.image_id}`;
     $("image-id").title = item.image_id;
+    let comparison = $("a3-comparison");
+    if (!comparison) {
+      comparison = document.createElement("div");
+      comparison.id = "a3-comparison";
+      comparison.style.cssText = "padding:10px 12px; margin:8px 0; border:1px solid #64748b; border-radius:6px;";
+      $("image-stack").insertAdjacentElement("beforebegin", comparison);
+    }
+    comparison.replaceChildren();
+    comparison.hidden = !item.a3_comparison;
+    if (item.a3_comparison) {
+      const info = document.createElement("span");
+      info.textContent = item.a3_comparison.paired
+        ? `A1 + A2: ${item.a3_comparison.disputed_pixels} pixels divergentes na referência inicial. `
+        : "A2 incompleto: referência A1, sem consenso. ";
+      const link = document.createElement("a");
+      link.href = item.a3_comparison.url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = "Comparar A1, A2 e concordância";
+      comparison.append(info, link);
+      const hint = document.createElement("div");
+      hint.textContent = "Ciano: córtex; amarelo: medula; laranja: CEC; magenta: divergências. A edição abaixo inicia na concordância.";
+      comparison.append(hint);
+    }
     state.imageUrl = item.image_url;
     state.originalWidth = Number(item.info.largura || 0);
     state.originalHeight = Number(item.info.altura || 0);
