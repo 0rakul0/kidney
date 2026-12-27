@@ -28,6 +28,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 from inference import InferenceService
 from assistant import AssistantAuthorizationError, AssistantService
+from anatomy_workspace import AnatomyWorkspace
 
 
 PROJECT_ROOT = Path(os.environ.get("CURATORIA_DATA_ROOT", Path(__file__).resolve().parents[1]))
@@ -1615,6 +1616,7 @@ class CurationHandler(BaseHTTPRequestHandler):
     store: CurationStore
     inference: InferenceService
     assistant: AssistantService
+    anatomy: AnatomyWorkspace
 
     def log_message(self, format_string, *args):
         print(f"[web] {self.address_string()} - {format_string % args}")
@@ -1645,6 +1647,9 @@ class CurationHandler(BaseHTTPRequestHandler):
         reviewer = query.get("reviewer", [""])[0].strip()
         model = query.get("model", [DEFAULT_INTRARENAL_MODEL])[0].strip() or DEFAULT_INTRARENAL_MODEL
         try:
+            if path.startswith("/api/anatomy/"):
+                self.anatomy.get(self,path,query)
+                return
             if path == "/api/meta":
                 self.send_json(self.store.summary(reviewer))
                 return
@@ -1834,6 +1839,12 @@ class CurationHandler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         parsed = urlparse(self.path)
+        if parsed.path.startswith("/api/anatomy/"):
+            try:
+                self.anatomy.post(self,parsed.path)
+            except (OSError,ValueError,KeyError,TypeError) as error:
+                self.send_json({"error":str(error)},HTTPStatus.BAD_REQUEST)
+            return
         is_mask_proposal = parsed.path.startswith("/api/inferences/") and "/mask-proposals" in parsed.path
         if parsed.path not in {
             "/api/reviews", "/api/corrections", "/api/database-export", "/api/inferences",
@@ -1944,6 +1955,7 @@ def parse_args():
         default=DEFAULT_REPORT_EXTRACTIONS,
         help="JSONL produzido por scripts/extract_renal_reports.py.",
     )
+    parser.add_argument("--anatomy-session",type=Path,default=PROJECT_ROOT / "annotations" / "independent_anatomy" / "pilot10")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8765)
     return parser.parse_args()
@@ -1958,6 +1970,7 @@ def main():
         args.report_extractions,
     )
     CurationHandler.store = store
+    CurationHandler.anatomy = AnatomyWorkspace(args.anatomy_session)
     CurationHandler.inference = InferenceService(
         PROJECT_ROOT,
         args.database.parent / "inferencias",
