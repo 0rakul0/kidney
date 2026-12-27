@@ -61,6 +61,7 @@ def run(root,adapt,seeds):
         oracle[i]=(case,item,np.concatenate((g,geometry(ca[crop])),axis=0))
         for ref,y,cap in [("A1_50",a,ca)]+([("A2_49",b,cb)] if paired else []):
             for name,mask in [("predicted_capsule",k),("manual_A1_capsule",ca)]:
+                cap=np.asarray(cap,dtype=bool)
                 union=(mask|cap).sum()
                 coverage_rows.append(dict(filename=row["filename"],exam=row["exam_id"],reference=ref,
                     capsule=name,capsule_iou=float((mask&cap).sum()/max(1,union)),**coverage(mask,y)))
@@ -80,6 +81,9 @@ def run(root,adapt,seeds):
             or protocol["folds_sha256"]!=d.digest(SOURCE/"folds.csv") or protocol["guide_sha256"]!=d.digest(gd/"guides.npz")
             or protocol.get("test_access") is not False or summary["sha256"]!=d.digest(ck)):
             raise ValueError("Oracle checkpoint provenance mismatch")
+        archived={r["filename"]:float(r["mean_foreground_iou"]) for r in o.read_csv(run/f"val_{summary['epoch']}.csv") if r["reference"]=="A1_50"}
+        if set(archived)!={cases[i][0]["filename"] for i in val}:
+            raise ValueError("Archived validation cohort mismatch")
         base=GuidedFamily(FamilyF(8),"G3b",.5)
         base.load_state_dict(torch.load(best,map_location="cpu",weights_only=True))
         net=G8AdaptiveFamily(base,"G8c1")
@@ -93,7 +97,10 @@ def run(root,adapt,seeds):
                 h,w=item.shape[1:]
                 z=net(x,[(h,w)],guide=pack_guides([g],x.shape[-2:],x.device))
                 pred=d.full_labels(z[0,:,:h,:w].softmax(0).cpu(),case)
-                rows.extend(metric_rows(pred,case,refs[i],name,seed))
+                entries=metric_rows(pred,case,refs[i],name,seed)
+                if name=="predicted_capsule" and not np.isclose(entries[0]["mean_foreground_iou"],archived[case[0]["filename"]],rtol=0,atol=1e-8):
+                    raise ValueError("Reloaded baseline differs: "+case[0]["filename"])
+                rows.extend(entries)
         del net,base
         torch.cuda.empty_cache()
         print("Oracle seed",seed,flush=True)
