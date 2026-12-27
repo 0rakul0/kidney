@@ -29,7 +29,7 @@ class SpatialRefinement(nn.Module):
             k[j,:,:hh,:ww]=(x[j,2:3,:hh,:ww]>.5)
             maps[j:j+1,:,:hh,:ww]=perception_maps(x[j:j+1,:,:hh,:ww],16)
         # Native evidence is available independently of the coarse expert grid.
-        gates=F.interpolate(aux["gates"],size=(h,w),mode="bilinear",align_corners=False)
+        gates=F.interpolate(aux["gates"],size=(h+(-h%8),w+(-w%8)),mode="bilinear",align_corners=False)[...,:h,:w]
         inputs=torch.cat((maps,x.float()*k,guide.float()*k,z.float().softmax(1)*k,
                           aux["binary"].float().sigmoid()*k,gates*k),1)
         s=self.stride
