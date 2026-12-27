@@ -38,6 +38,14 @@ def references(ref):
     if paired:
         yield "A2",b,np.asarray(cb,bool)
 
+def evaluation_refs(ref):
+    yield from references(ref)
+    a,ca,b,cb,_=ref
+    y,candidate,_,paired=converge(a,ca,b,cb)
+    if paired:
+        # Only agreed tissues and known background. Disagreement is unknown.
+        yield "A3_agreement",y,candidate
+
 def audit(cases,refs,out):
     coverage=[];annotations=[];a3=[]
     for i,(row,img,k,_,crop) in enumerate(cases):
@@ -57,6 +65,7 @@ def audit(cases,refs,out):
                     same_reader=int(name==target),unlabeled_inside=int(gap.sum()),
                     source_capsule_pixels=int(cap.sum()),
                     residual_from_unlabeled=int(((residual==1)&gap).sum()),
+                    raw_residual_cortex_dice=overlap_counts(residual==1,t==1)["dice"],
                     **detail(residual,t,tc)))
         a,ca,b,cb,_=ref
         y,candidate,disputed,paired=converge(a,ca,b,cb)
@@ -145,12 +154,12 @@ def predict(cases,inputs,refs,train,val,out,adapt,seeds,margins):
                     if margin==0 and name=="direct" and not np.isclose(entries[0]["mean_foreground_iou"],archived[row["filename"]],rtol=0,atol=1e-8):
                         raise ValueError("Baseline replay differs: "+row["filename"])
                     rows.extend(dict(r,margin_pct=margin) for r in entries)
-                    for ref,y,cap in references(refs[i]):
+                    for ref,y,cap in evaluation_refs(refs[i]):
                         details.append(dict(model=name,seed=seed,filename=row["filename"],exam=row["exam_id"],
                             reference=ref,margin_pct=margin,selective=0,
                             aux_medulla_cec_overlap=int((k&(p[1]>=.5)&(p[2]>=.5)).sum()),
                             **detail(pred,y,cap)))
-                for ref,y,cap in references(refs[i]):
+                for ref,y,cap in evaluation_refs(refs[i]):
                     valid=(y>0)|~cap
                     counts=overlap_counts(selective,y==1,valid)
                     # Same schema as detail; parenchyma not estimated by selective cortex.
