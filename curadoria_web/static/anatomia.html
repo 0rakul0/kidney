@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Curadoria Renal — Anatomia independente</title><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/anatomia.css"></head>
+<body class="anatomy-page">
+<header class="topbar"><div class="brand"><h1>Curadoria Renal · Anatomia independente</h1></div><div class="identity"><a class="inference-link" href="/">Voltar à curadoria</a></div></header>
+<main class="anatomy-layout">
+<aside class="anatomy-rail"><h2>Fila independente</h2><p id="progress">Carregando…</p><div id="queue"></div><hr><p>Somente imagens originais do treino. Nenhum rótulo A1/A2/A3 ou modelo legado.</p></aside>
+<section class="anatomy-center">
+<div class="anatomy-toolbar"><button id="previous">Anterior</button><strong id="case-name">Selecione um caso</strong><button id="next">Próximo</button></div>
+<div class="anatomy-toolbar"><label>Zoom <input id="zoom" type="range" min="1" max="5" step=".25" value="1"></label><button id="reset-view">Ajustar</button><label><input id="show-labels" type="checkbox" checked> Anotações</label><label>Opacidade <input id="opacity" type="range" min="0" max="70" value="28"></label><button id="move-mode">Mover</button><button id="draw-mode">Anotar</button></div>
+<div class="anatomy-views">
+<div class="anatomy-view"><h3>Original · edição</h3><canvas id="original"></canvas></div>
+<div class="anatomy-view"><h3>CLAHE · inspeção sincronizada</h3><canvas id="clahe"></canvas></div>
+<div class="anatomy-view"><h3>Gradientes · auxílio visual</h3><canvas id="edges"></canvas></div>
+<div class="anatomy-view"><h3>Detalhe · cursor (4×)</h3><canvas id="detail"></canvas></div>
+</div>
+<p id="message" role="status" aria-live="polite"></p><p class="anatomy-hint">Clique para inserir vértices; conclua o polígono no painel lateral. No modo mover, arraste qualquer visualização. O mapa de gradientes não identifica interfaces anatômicas por si só.</p>
+</section>
+<aside class="anatomy-rail anatomy-editor"><h2>Anotação independente</h2><label>Revisor<input id="reviewer" autocomplete="username"></label>
+<label>Estrutura<select id="layer"></select></label><div id="legend"></div>
+<div class="anatomy-buttons"><button id="finish">Concluir polígono</button><button id="undo">Desfazer</button><button id="cancel">Cancelar traçado</button><button id="remove">Remover último da classe</button></div>
+<label>Polígonos da classe<select id="polygons" size="4"></select></label><div class="anatomy-buttons"><button id="edit-polygon">Editar vértices</button><button id="delete-polygon">Excluir selecionado</button></div>
+<p class="anatomy-hint">Para corrigir um polígono, selecione-o e clique em Editar vértices: arraste seus pontos e conclua a edição.</p>
+<h3>Relações anatômicas</h3><div class="anatomy-buttons"><button id="orientation">Base → ápice</button><button id="remove-orientation">Excluir último vetor</button></div>
+<label>Marco<select id="landmark"><option value="pole_1">Polo 1</option><option value="pole_2">Polo 2</option><option value="hilum">Hilo</option></select></label><div class="anatomy-buttons"><button id="mark">Marcar ponto</button><button id="clear-mark">Remover marco</button></div>
+<label>Observações e incertezas<textarea id="notes" rows="4"></textarea></label>
+<p class="anatomy-hint">Não force pirâmides ou Bertin invisíveis. Use parênquima não resolvido quando justificável; áreas internas sem marcação permanecem desconhecidas.</p>
+<div class="anatomy-buttons"><button id="save">Salvar rascunho</button><button id="approve">Revisão de pesquisa</button></div><p id="status"></p><p class="anatomy-hint">A revisão de pesquisa não equivale a validação clínica. Somente revisões explícitas e geometricamente válidas podem ser exportadas.</p></aside>
+</main><script src="/anatomia.js" defer></script></body></html>
