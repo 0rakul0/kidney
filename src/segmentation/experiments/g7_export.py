@@ -34,6 +34,8 @@ def export_results(root,arm,seeds=SEEDS):
         if digest(run/"best_adapter.pth")!=summary["sha256"]:
             raise ValueError("Adapter checksum mismatch: "+str(run))
         names=["protocol.json","summary.json","history.csv","annotations.csv"]
+        if protocol.get("a3_version"):
+            names.append("a3_audit.csv")
         names.extend(f"val_{i}.csv" for i in range(summary["epochs_run"]+1))
         for name in names:
             p=run/name
