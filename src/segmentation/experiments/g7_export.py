@@ -7,7 +7,7 @@ from tempfile import NamedTemporaryFile
 from zipfile import ZipFile, ZIP_DEFLATED
 
 ROOT=Path("results/family_g_16")
-ARMS=("control","G7a","G7b","G7c","G7e","G7f","G7g","G7h","G8a","G8b","G8c1","G8c2","G8c3","G8c4")
+ARMS=("control","G7a","G7b","G7c","G7e","G7f","G7g","G7h","G8a","G8b","G8c1","G8c2","G8c3","G8c4","G8d","G8e0","G8e1","G8e2","G8e3")
 SEEDS=(42,123,2026)
 
 def digest(path):
@@ -36,6 +36,8 @@ def export_results(root,arm,seeds=SEEDS):
         names=["protocol.json","summary.json","history.csv","annotations.csv"]
         if protocol.get("a3_version"):
             names.append("a3_audit.csv")
+        if protocol.get("atlas_reference")=="A3_strict_agreement_paired_only":
+            names.extend("atlas_"+n for n in ("library.csv","donors.csv","registration.csv","protocol.json"))
         names.extend(f"val_{i}.csv" for i in range(summary["epochs_run"]+1))
         for name in names:
             p=run/name
