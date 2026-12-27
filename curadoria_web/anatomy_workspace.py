@@ -7,7 +7,6 @@ import copy
 import csv
 import hashlib
 import json
-import re
 import sys
 import threading
 import uuid
@@ -72,10 +71,10 @@ class AnatomyWorkspace:
         v=json.loads(p.read_text(encoding="utf-8"))
         if v.get("version")!=g.VERSION or v.get("id")!=r["id"] or v.get("image_sha256")!=r["image_sha256"] or v.get("status")!="proposal":
             raise ValueError("Proposta sem proveniência compatível")
-        if v.get("legacy_reference_used") is True:
+        if v.get("legacy_reference_used") is True or (v.get("source")=="ai_assisted_independent" and v.get("legacy_reference_used") is not False):
             raise ValueError("Proposta usa referência legada")
         self.geometry(r,v)
-        v["source"]="ai_assisted_independent" if any(v.get("regions",{}).values()) or v.get("rim") else "human_independent"
+        v["source"]="ai_assisted_independent" if v.get("source")=="ai_assisted_independent" or any(v.get("regions",{}).values()) or v.get("rim") else "human_independent"
         v["legacy_reference_used"]=False
         v.setdefault("orientations",[])
         return v
