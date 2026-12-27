@@ -7,7 +7,7 @@ from tempfile import NamedTemporaryFile
 from zipfile import ZipFile, ZIP_DEFLATED
 
 ROOT=Path("results/family_g_16")
-ARMS=("control","G7a","G7b","G7c","G7e","G7f","G7g","G7h","G8a","G8b")
+ARMS=("control","G7a","G7b","G7c","G7e","G7f","G7g","G7h","G8a","G8b","G8c1","G8c2","G8c3","G8c4")
 SEEDS=(42,123,2026)
 
 def digest(path):
