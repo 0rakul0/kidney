@@ -205,21 +205,24 @@ class AnatomyWorkspace:
         if not isinstance(name,str):
             raise ValueError("Arquivo de atlas inválido")
         suffix="png" if name.endswith(".png") else "jpg" if name.endswith(".jpg") else ""
-        expected="source-"+str(meta.get("source_sha256",""))[:16]+"."+suffix
-        if not suffix or name!=expected or len(str(meta.get("source_sha256","")))!=64:
+        source_sha=str(meta.get("source_sha256",""))
+        display_name=meta.get("display_file")
+        expected="source-"+source_sha[:16]+"."+suffix
+        expected_display="display-"+source_sha[:16]+".png"
+        if not suffix or len(source_sha)!=64 or name!=expected or display_name!=expected_display or len(str(meta.get("display_sha256","")))!=64:
             raise ValueError("Arquivo de atlas inválido")
         path=meta_path.parent/name
-        if not path.is_file() or g.sha(path)!=meta.get("source_sha256"):
-            raise ValueError("Fonte do atlas alterada")
+        display_path=meta_path.parent/display_name
+        if not path.is_file() or g.sha(path)!=source_sha or not display_path.is_file() or g.sha(display_path)!=meta.get("display_sha256"):
+            raise ValueError("Fonte ou prévia do atlas alterada")
         return {"available":True,**meta}
 
     def atlas_media(self):
         meta=self.atlas_info()
         if not meta.get("available"):
             raise ValueError("Importe uma referência anatômica primeiro")
-        path=self.root/"atlas"/meta["source_file"]
-        mime="image/png" if meta["source_file"].endswith(".png") else "image/jpeg"
-        return path.read_bytes(),mime
+        path=self.root/"atlas"/meta["display_file"]
+        return path.read_bytes(),"image/png"
 
     def import_atlas(self,payload):
         title=str(payload.get("title","")).strip()
@@ -245,11 +248,16 @@ class AnatomyWorkspace:
             suffix="jpg"
         else:
             raise ValueError("Use uma imagem PNG ou JPEG")
-        image=cv2.imdecode(np.frombuffer(raw,dtype=np.uint8),cv2.IMREAD_UNCHANGED)
+        flags=cv2.IMREAD_UNCHANGED if suffix=="png" else cv2.IMREAD_COLOR
+        image=cv2.imdecode(np.frombuffer(raw,dtype=np.uint8),flags)
         if image is None or image.ndim not in (2,3) or image.shape[0]<32 or image.shape[1]<32 or image.shape[0]>8192 or image.shape[1]>8192:
             raise ValueError("Dimensões inválidas para a imagem de atlas")
         if image.ndim==3 and image.shape[2] not in (3,4):
             raise ValueError("Imagem de atlas deve ter 1, 3 ou 4 canais")
+        display_ok,display_data=cv2.imencode(".png",image)
+        if not display_ok:
+            raise ValueError("Falha ao normalizar a referência do atlas")
+        display_raw=display_data.tobytes()
         with self.lock:
             atlas_dir=self.root/"atlas"
             meta_path=atlas_dir/"manifest.json"
@@ -258,9 +266,12 @@ class AnatomyWorkspace:
             atlas_dir.mkdir(parents=True,exist_ok=True)
             source_sha256=hashlib.sha256(raw).hexdigest()
             source_file="source-"+source_sha256[:16]+"."+suffix
+            display_file="display-"+source_sha256[:16]+".png"
             (atlas_dir/source_file).write_bytes(raw)
+            (atlas_dir/display_file).write_bytes(display_raw)
             meta={"title":title,"source":source,"version":version,"license":license_name,
                 "source_file":source_file,"source_sha256":source_sha256,
+                "display_file":display_file,"display_sha256":hashlib.sha256(display_raw).hexdigest(),
                 "width":int(image.shape[1]),"height":int(image.shape[0]),
                 "imported_at":datetime.now(timezone.utc).isoformat(),"role":"visual_reference_only"}
             self.atomic(meta_path,meta)

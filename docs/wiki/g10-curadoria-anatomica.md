@@ -43,7 +43,7 @@ A primeira versão fornece ferramentas locais de inspeção e edição, não det
 
 ## Atlas visual registrado (integração inicial)
 
-A Curadoria Web aceita uma referência raster PNG/JPEG de até 8 MB, com título, origem, versão e licença declarada. O arquivo original e seu SHA-256 ficam em annotations/independent_anatomy/<sessão>/atlas/; o registro de cada caso é salvo em atlas/registrations/. A substituição exige confirmação na interface. Os metadados de licença são declarados pelo pesquisador e não constituem verificação jurídica.
+A Curadoria Web aceita uma referência raster PNG/JPEG de até 8 MB, com título, origem, versão e licença declarada. O arquivo original e seu SHA-256, junto de uma prévia PNG normalizada para manter as coordenadas visuais estáveis, ficam em annotations/independent_anatomy/<sessão>/atlas/; o registro de cada caso é salvo em atlas/registrations/. A substituição exige confirmação na interface. Os metadados de licença são declarados pelo pesquisador e não constituem verificação jurídica.
 
 Para alinhar, escolha ao menos três papéis anatômicos distintos entre contorno, polos e hilo/CEC. Marque cada ponto uma vez na referência e uma vez no ultrassom. O editor calcula uma transformação afim, permite ajustar escala, rotação, deslocamento e opacidade e salva a transformação com hashes das duas fontes. O ultrassom não é reamostrado nem alterado; a projeção é desenhada apenas como camada visual. As máscaras, os rascunhos e as revisões humanas continuam em seus próprios arquivos.
 
