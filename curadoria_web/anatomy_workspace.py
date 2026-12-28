@@ -3,6 +3,7 @@
 Only the explicitly prepared training session is exposed. No legacy inference,
 annotations, automatic approval or external API calls are performed here.
 """
+import base64
 import copy
 import csv
 import hashlib
@@ -194,11 +195,165 @@ class AnatomyWorkspace:
             raise ValueError("Falha ao codificar imagem")
         return data.tobytes()
 
+
+    def atlas_info(self):
+        meta_path=self.root/"atlas"/"manifest.json"
+        if not meta_path.is_file():
+            return {"available":False}
+        meta=json.loads(meta_path.read_text(encoding="utf-8"))
+        name=meta.get("source_file")
+        if not isinstance(name,str):
+            raise ValueError("Arquivo de atlas inválido")
+        suffix="png" if name.endswith(".png") else "jpg" if name.endswith(".jpg") else ""
+        expected="source-"+str(meta.get("source_sha256",""))[:16]+"."+suffix
+        if not suffix or name!=expected or len(str(meta.get("source_sha256","")))!=64:
+            raise ValueError("Arquivo de atlas inválido")
+        path=meta_path.parent/name
+        if not path.is_file() or g.sha(path)!=meta.get("source_sha256"):
+            raise ValueError("Fonte do atlas alterada")
+        return {"available":True,**meta}
+
+    def atlas_media(self):
+        meta=self.atlas_info()
+        if not meta.get("available"):
+            raise ValueError("Importe uma referência anatômica primeiro")
+        path=self.root/"atlas"/meta["source_file"]
+        mime="image/png" if meta["source_file"].endswith(".png") else "image/jpeg"
+        return path.read_bytes(),mime
+
+    def import_atlas(self,payload):
+        title=str(payload.get("title","")).strip()
+        source=str(payload.get("source","")).strip()
+        version=str(payload.get("version","")).strip()
+        license_name=str(payload.get("license","")).strip()
+        if not all((title,source,version,license_name)):
+            raise ValueError("Informe título, origem, versão e licença")
+        if any(len(v)>500 for v in (title,source,version,license_name)):
+            raise ValueError("Metadado do atlas excede 500 caracteres")
+        encoded=payload.get("image_base64","")
+        if not isinstance(encoded,str) or len(encoded)>11_200_000:
+            raise ValueError("Imagem do atlas excede 8 MB")
+        try:
+            raw=base64.b64decode(encoded,validate=True)
+        except Exception as exc:
+            raise ValueError("Imagem base64 inválida") from exc
+        if not raw or len(raw)>8_000_000:
+            raise ValueError("Imagem do atlas excede 8 MB")
+        if raw.startswith(b"\x89PNG\r\n\x1a\n"):
+            suffix="png"
+        elif raw.startswith(b"\xff\xd8\xff"):
+            suffix="jpg"
+        else:
+            raise ValueError("Use uma imagem PNG ou JPEG")
+        image=cv2.imdecode(np.frombuffer(raw,dtype=np.uint8),cv2.IMREAD_UNCHANGED)
+        if image is None or image.ndim not in (2,3) or image.shape[0]<32 or image.shape[1]<32 or image.shape[0]>8192 or image.shape[1]>8192:
+            raise ValueError("Dimensões inválidas para a imagem de atlas")
+        if image.ndim==3 and image.shape[2] not in (3,4):
+            raise ValueError("Imagem de atlas deve ter 1, 3 ou 4 canais")
+        with self.lock:
+            atlas_dir=self.root/"atlas"
+            meta_path=atlas_dir/"manifest.json"
+            if meta_path.exists() and payload.get("replace") is not True:
+                raise ValueError("Já existe um atlas. Confirme a substituição para importar outro.")
+            atlas_dir.mkdir(parents=True,exist_ok=True)
+            source_sha256=hashlib.sha256(raw).hexdigest()
+            source_file="source-"+source_sha256[:16]+"."+suffix
+            (atlas_dir/source_file).write_bytes(raw)
+            meta={"title":title,"source":source,"version":version,"license":license_name,
+                "source_file":source_file,"source_sha256":source_sha256,
+                "width":int(image.shape[1]),"height":int(image.shape[0]),
+                "imported_at":datetime.now(timezone.utc).isoformat(),"role":"visual_reference_only"}
+            self.atomic(meta_path,meta)
+            return {"available":True,**meta}
+
+    def registration_path(self,key):
+        return self.root/"atlas"/"registrations"/(key+".json")
+
+    def atlas_registration(self,key):
+        r=self.record(key)
+        path=self.registration_path(key)
+        if not path.is_file():
+            return None
+        value=json.loads(path.read_text(encoding="utf-8"))
+        atlas=self.atlas_info()
+        if value.get("image_sha256")!=r["image_sha256"] or value.get("atlas_sha256")!=atlas.get("source_sha256"):
+            raise ValueError("Registro de atlas incompatível com as fontes atuais")
+        return value
+
+    def save_atlas_registration(self,key,payload):
+        with self.lock:
+            r=self.record(key)
+            self.image(r)
+            atlas=self.atlas_info()
+            if not atlas.get("available"):
+                raise ValueError("Importe uma referência anatômica primeiro")
+            raw_points=payload.get("points")
+            roles={"contour","pole_1","pole_2","hilum_cec"}
+            if not isinstance(raw_points,dict) or not 3<=len(raw_points)<=4 or not set(raw_points).issubset(roles):
+                raise ValueError("Registre três ou quatro correspondências anatômicas distintas")
+            src=[];dst=[]
+            for role,pair in raw_points.items():
+                if not isinstance(pair,dict):
+                    raise ValueError("Correspondência inválida: "+role)
+                a=np.asarray(pair.get("source"),dtype=float)
+                b=np.asarray(pair.get("target"),dtype=float)
+                if a.shape!=(2,) or not np.isfinite(a).all() or (a<0).any() or a[0]>=atlas["width"] or a[1]>=atlas["height"]:
+                    raise ValueError("Ponto de atlas fora da imagem: "+role)
+                dst.append(self.point(r,pair.get("target")))
+                src.append(a.tolist())
+            src=np.asarray(src,dtype=np.float64)
+            dst=np.asarray(dst,dtype=np.float64)
+            design=np.column_stack([src,np.ones(len(src),dtype=np.float64)])
+            if np.linalg.matrix_rank(design,tol=1e-7)<3:
+                raise ValueError("Correspondências colineares ou muito próximas")
+            coefficients,_,_,_=np.linalg.lstsq(design,dst,rcond=None)
+            base=coefficients.T
+            linear=base[:,:2]
+            if not np.isfinite(base).all() or abs(float(np.linalg.det(linear)))<1e-6 or np.linalg.cond(linear)>1000:
+                raise ValueError("Registro afim degenerado")
+            transform=payload.get("transform",{})
+            if not isinstance(transform,dict):
+                raise ValueError("Ajuste do atlas inválido")
+            vals=[float(transform.get(k,d)) for k,d in (("scale",1),("rotation",0),("dx",0),("dy",0),("opacity",.28))]
+            scale,rotation,dx,dy,opacity=vals
+            if not np.isfinite(vals).all() or not .5<=scale<=2 or not -180<=rotation<=180 or abs(dx)>r["width"] or abs(dy)>r["height"] or not 0<=opacity<=.7:
+                raise ValueError("Ajuste do atlas fora dos limites permitidos")
+            theta=np.deg2rad(rotation);co=np.cos(theta)*scale;si=np.sin(theta)*scale
+            cx=(r["width"]-1)/2;cy=(r["height"]-1)/2
+            correction=np.array([[co,-si,cx+dx-co*cx+si*cy],[si,co,cy+dy-si*cx-co*cy],[0,0,1]],dtype=float)
+            base3=np.vstack([base,[0,0,1]])
+            matrix=(correction@base3)[:2]
+            predicted=design@base.T
+            rmse=float(np.sqrt(np.mean(np.sum((predicted-dst)**2,axis=1))))
+            value={"version":1,"id":key,"image_sha256":r["image_sha256"],
+                "atlas_sha256":atlas["source_sha256"],"points":raw_points,
+                "base_matrix":base.tolist(),"matrix":matrix.tolist(),"registration_rmse_px":rmse,
+                "transform":{"scale":scale,"rotation":rotation,"dx":dx,"dy":dy,"opacity":opacity},
+                "registration":"manual_affine","visual_reference_only":True,
+                "saved_at":datetime.now(timezone.utc).isoformat()}
+            self.atomic(self.registration_path(key),value)
+            return value
+
     def get(self,handler,path,query):
         if path=="/api/anatomy/items":
             handler.send_json({"items":self.listing()})
             return
+        if path=="/api/anatomy/atlas":
+            handler.send_json(self.atlas_info())
+            return
+        if path=="/api/anatomy/atlas/source":
+            body,mime=self.atlas_media()
+            handler.send_response(200)
+            handler.send_header("Content-Type",mime)
+            handler.send_header("Content-Length",str(len(body)))
+            handler.send_header("Cache-Control","no-store")
+            handler.end_headers()
+            handler.wfile.write(body)
+            return
         parts=path.split("/")
+        if len(parts)==6 and parts[3]=="atlas" and parts[4]=="registration":
+            handler.send_json({"registration":self.atlas_registration(unquote(parts[5]))})
+            return
         if len(parts)==5 and parts[3]=="item":
             handler.send_json(self.item(unquote(parts[4])))
             return
@@ -214,17 +369,23 @@ class AnatomyWorkspace:
         raise ValueError("Rota anatômica inválida")
 
     def post(self,handler,path):
-        if path!="/api/anatomy/save":
+        allowed=path in ("/api/anatomy/save","/api/anatomy/atlas/import","/api/anatomy/atlas/registration")
+        if not allowed:
             raise ValueError("Rota anatômica inválida")
-        # Prevent arbitrary cross-origin form posts to the local editor.
         origin=handler.headers.get("Origin")
         host=handler.headers.get("Host")
         if origin and urlparse(origin).netloc!=host:
             raise ValueError("Origem não autorizada")
         if handler.headers.get("Content-Type","").split(";")[0]!="application/json":
             raise ValueError("Esperado JSON")
+        limit=12_000_000 if path.endswith("/import") else 4_000_000
         length=int(handler.headers.get("Content-Length","0"))
-        if not 0<length<=4_000_000:
-            raise ValueError("Tamanho de revisão inválido")
+        if not 0<length<=limit:
+            raise ValueError("Tamanho da solicitação inválido")
         payload=json.loads(handler.rfile.read(length))
-        handler.send_json(self.save(str(payload["id"]),payload))
+        if path=="/api/anatomy/atlas/import":
+            handler.send_json({"atlas":self.import_atlas(payload)})
+        elif path=="/api/anatomy/atlas/registration":
+            handler.send_json({"registration":self.save_atlas_registration(str(payload["id"]),payload)})
+        else:
+            handler.send_json(self.save(str(payload["id"]),payload))

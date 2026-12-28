@@ -8,6 +8,31 @@
 <section class="anatomy-center">
 <div class="anatomy-toolbar"><button id="previous">Anterior</button><strong id="case-name">Selecione um caso</strong><button id="next">Próximo</button></div>
 <div class="anatomy-toolbar"><label>Zoom <input id="zoom" type="range" min="1" max="5" step=".25" value="1"></label><button id="reset-view">Ajustar</button><label><input id="show-labels" type="checkbox" checked> Anotações</label><label>Opacidade <input id="opacity" type="range" min="0" max="70" value="28"></label><button id="move-mode">Mover</button><button id="draw-mode">Anotar</button></div>
+<section class="atlas-panel">
+<h3>Atlas anatômico · guia visual</h3>
+<p class="anatomy-hint">O atlas fica sobreposto à imagem original, que permanece fixa. A projeção orienta a inspeção e nunca vira máscara ou aprovação automática.</p>
+<div class="atlas-import-grid">
+<label>Arquivo PNG/JPEG<input id="atlas-file" type="file" accept="image/png,image/jpeg"></label>
+<label>Título<input id="atlas-title" maxlength="500"></label>
+<label>Origem / referência<input id="atlas-source" maxlength="500"></label>
+<label>Versão<input id="atlas-version" maxlength="500"></label>
+<label>Licença declarada<input id="atlas-license" maxlength="500"></label>
+</div>
+<div class="anatomy-buttons"><button id="atlas-import">Importar referência</button><span id="atlas-info">Nenhum atlas importado</span></div>
+<div class="atlas-registration">
+<div class="atlas-preview-wrap"><canvas id="atlas-preview" aria-label="Prévia da referência anatômica"></canvas></div>
+<div class="atlas-controls"><label>Marco correspondente<select id="atlas-role"><option value="contour">Contorno renal</option><option value="pole_1">Polo 1</option><option value="pole_2">Polo 2</option><option value="hilum_cec">Hilo / CEC</option></select></label>
+<div class="anatomy-buttons"><button id="atlas-pick-source">Marcar no atlas</button><button id="atlas-pick-target">Marcar no ultrassom</button><button id="atlas-clear-point">Limpar marco</button></div>
+<p id="atlas-points" class="anatomy-hint">Marque pelo menos três marcos distintos no atlas e no ultrassom.</p>
+<label>Opacidade do atlas <input id="atlas-opacity" type="range" min="0" max="70" value="28"></label>
+<label>Escala <input id="atlas-scale" type="number" min=".5" max="2" step=".01" value="1"></label>
+<label>Rotação (graus) <input id="atlas-rotation" type="number" min="-180" max="180" step="1" value="0"></label>
+<label>Deslocamento horizontal (px) <input id="atlas-dx" type="number" step="1" value="0"></label>
+<label>Deslocamento vertical (px) <input id="atlas-dy" type="number" step="1" value="0"></label>
+<div class="anatomy-buttons"><button id="atlas-reset">Zerar ajustes</button><button id="atlas-save">Salvar registro afim</button></div>
+<p class="anatomy-hint">Registro inicial afim por três correspondências. A licença e a origem são metadados declarados pelo pesquisador; confirme os direitos de uso da referência.</p></div>
+</div>
+</section>
 <div class="anatomy-views">
 <div class="anatomy-view"><h3>Original · edição</h3><canvas id="original"></canvas></div>
 <div class="anatomy-view"><h3>CLAHE · inspeção sincronizada</h3><canvas id="clahe"></canvas></div>
