@@ -1,6 +1,6 @@
 # Roadmap científico e técnico — AC-MoE renal
 
-Atualização: 27/12/2026. Documento central de acompanhamento; preservar experimentos anteriores e suas versões.
+Atualização: 28/12/2026. Documento central de acompanhamento; preservar experimentos anteriores e suas versões.
 
 ## Norte científico
 
@@ -25,7 +25,7 @@ Status: **implementado** significa código publicado; **executado** exige evidê
 | G10 inicial | Implementado | Auditoria do possível viés medular e supervisão parcial; não é o novo treinador |
 | Curadoria Web independente | Implementada | Editor nativo de polígonos, zoom/pan, CLAHE, Sobel, detalhe, vetores base→ápice, marcos, rascunhos, revisão e histórico |
 | Piloto independente de dez imagens | Iniciado | Propostas assistidas de caráter exploratório; não aprovadas como referência anatômica |
-| Atlas visual registrado em ultrassom | Prova de conceito discutida | Registro manual/experimental; não confundir imagem gerada por IA com máscara nativa. Integração ao editor pendente |
+| Atlas visual registrado em ultrassom | Integração inicial implementada | Referência raster com proveniência declarada, registro afim por marcos e controles de escala/rotação/translação/opacidade; ainda sem TPS nem auditoria completa R1–R7 |
 
 Documentação: [G8 atlas e resolução](docs/wiki/g8-atlas-resolucao.md), [G9 complementaridade](docs/wiki/g9-complementaridade.md), [G10 supervisão parcial](docs/wiki/g10-anatomia-parcial.md), [Curadoria independente](docs/wiki/g10-curadoria-anatomica.md).
 
@@ -51,11 +51,11 @@ Ordem: contorno → polos/hilo → CEC → pirâmides → Bertin → periferia �
 
 ## 3. Próximos passos — ordem de execução
 
-### P0 — Curadoria Web: atlas e auditoria (pendente)
-- [ ] Integrar atlas móvel sobre ultrassom fixo no módulo /anatomia.html existente, sem novo aplicativo.
-- [ ] Importar referências vetoriais/máscaras de atlas com origem, versão, licença e hash; ilustrações geradas ou de livros ficam identificadas como guias, não rótulos clínicos.
-- [ ] Ajuste por opacidade, translação, escala, rotação e correspondências: contorno, polos, hilo/CEC. Permitir desfazer e reiniciar.
-- [ ] Registro rígido/afim inicial e TPS/deformável opcional somente do atlas. Validar erros de marcos, dobra/inversão, extrapolação e limites; rejeitar registros degenerados.
+### P0 — Curadoria Web: atlas e auditoria (em andamento)
+- [x] Integrar atlas móvel sobre ultrassom fixo no módulo /anatomia.html existente, sem novo aplicativo (registro afim inicial por marcos).
+- [x] Importar referência raster PNG/JPEG com origem, versão, licença declarada e hash; a camada é marcada como guia visual, não rótulo clínico. [ ] Importar vetores/máscaras e verificar licença/origem.
+- [x] Ajuste inicial por opacidade, translação, escala, rotação e três ou quatro correspondências entre contorno, polos e hilo/CEC; há controles para zerar ajustes. [ ] Histórico de desfazer/reaplicar registro.
+- [x] Registro afim inicial somente do atlas; rejeitar correspondências colineares e parâmetros fora dos limites. [ ] TPS/deformável opcional; validar erros dos marcos, dobra/inversão e extrapolação.
 - [ ] Exibir três estados distintos: atlas projetado, proposta baseada em evidências do ultrassom e revisão humana. Proibir aprovação automática e promoção de atlas a verdade anatômica.
 - [ ] Implementar regras R1–R7 na auditoria: lacunas, sobreposição, exterior, perímetro cortical não justificado, orientação hilar e vetores medulares, áreas indeterminadas e proveniência.
 - [ ] Tornar desconhecido interno visível, distinguindo parênquima não resolvido de classe desconhecida; 100% de cobertura representacional, 0% sobreposição e 0% classe intrarrenal fora de R. Continuidade e orientação como alertas revisáveis, não restrições universais.
@@ -95,4 +95,4 @@ P1 → P2: protocolo estável e dataset próprio revisado, separação por exame
 P2 → P3: benchmark independente com resultados reproduzíveis e análise de erros; demonstrar robustez anatômica, não só maximizar Dice.
 P3: caracterização quantitativa com validade metodológica e limites clínicos explícitos.
 
-**Próxima tarefa concreta:** implementar atlas anatômico deformável e auditoria de cobertura/continuidade no editor Web existente, antes de expandir o piloto e retreinar.
+**Próxima tarefa concreta:** completar a auditoria R1–R7 e as verificações do registro (erro dos marcos, extrapolação e TPS opcional) antes de expandir o piloto e retreinar.

@@ -39,3 +39,12 @@ O exportador usa apenas reviews/; drafts/ e proposals/ ficam excluídos. Pixels 
 ## Limitações
 
 A primeira versão fornece ferramentas locais de inspeção e edição, não detecção automática de pirâmides ou colunas de Bertin. As anotações assistidas precisam de avaliação especializada independente. Os testes de regressão são publicados para execução local; validar a experiência do navegador antes de expandir o piloto.
+
+
+## Atlas visual registrado (integração inicial)
+
+A Curadoria Web aceita uma referência raster PNG/JPEG de até 8 MB, com título, origem, versão e licença declarada. O arquivo original e seu SHA-256, junto de uma prévia PNG normalizada para manter as coordenadas visuais estáveis, ficam em annotations/independent_anatomy/<sessão>/atlas/; o registro de cada caso é salvo em atlas/registrations/. A substituição exige confirmação na interface. Os metadados de licença são declarados pelo pesquisador e não constituem verificação jurídica.
+
+Para alinhar, escolha ao menos três papéis anatômicos distintos entre contorno, polos e hilo/CEC. Marque cada ponto uma vez na referência e uma vez no ultrassom. O editor calcula uma transformação afim, permite ajustar escala, rotação, deslocamento e opacidade e salva a transformação com hashes das duas fontes. O ultrassom não é reamostrado nem alterado; a projeção é desenhada apenas como camada visual. As máscaras, os rascunhos e as revisões humanas continuam em seus próprios arquivos.
+
+Este incremento não inclui atlas vetorial, deformação TPS, auditoria completa de continuidade R1–R7, nem validação clínica. Correspondências colineares são rejeitadas; extrapolação e distorção fora dos limites ainda precisam de auditoria visual humana. Trate o atlas como orientação para a anotação, nunca como ground truth ou rótulo treinável.
