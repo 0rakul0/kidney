@@ -1,4 +1,4 @@
-"""Download autorizado do TRUSTED (Figshare), com retomada e extracao seletiva."""
+"""Baixa o TRUSTED, extrai volumes US/máscaras e abre uma prévia de um caso."""
 import argparse
 import hashlib
 import json
@@ -126,7 +126,7 @@ def checked_download(session, spec, folder, attempts=5):
 
 
 def selected_members(z):
-    """Keep US images and consensus masks; flatten to a known local layout."""
+    """Keep US images and all three mask sources in a known local layout."""
     selected = {}
     for info in z.infolist():
         if info.is_dir():
@@ -139,8 +139,16 @@ def selected_members(z):
             continue
         if 'us_images' in parts:
             rel = Path('US_images') / p.name
-        elif 'us_masks' in parts and 'gt_estimated_masksus' in parts:
-            rel = Path('US_masks') / 'GT_estimated_masksUS' / p.name
+        elif 'us_masks' in parts:
+            if 'gt_estimated_masksus' in parts:
+                annotator = 'GT_estimated_masksUS'
+            elif 'annotator1' in parts:
+                annotator = 'Annotator1'
+            elif 'annotator2' in parts:
+                annotator = 'Annotator2'
+            else:
+                continue
+            rel = Path('US_masks') / annotator / p.name
         else:
             continue
         # Prevent duplicate names including case-insensitive collisions on Windows.
@@ -148,7 +156,7 @@ def selected_members(z):
         if key in selected or ((info.external_attr >> 16) & 0o170000) == 0o120000:
             raise ValueError('Duplicate or symbolic-link member')
         selected[key] = (info, rel)
-    if not any(k.startswith('us_images/') for k in selected) or not any(k.startswith('us_masks/') for k in selected):
+    if not any(k.startswith('us_images/') for k in selected) or not any(k.startswith('us_masks/gt_estimated_masksus/') for k in selected):
         raise ValueError('Expected US image/consensus directories not found; inspect archive layout')
     return list(selected.values())
 
@@ -189,11 +197,180 @@ def extract(archive, root):
     return entries
 
 
+def viewer_modules():
+    try:
+        import matplotlib.pyplot as plt
+        import nibabel as nib
+        import numpy as np
+    except ImportError as e:
+        raise SystemExit(
+            'Para visualizar NIfTI, instale as dependencias: '
+            'python -m pip install requests nibabel matplotlib'
+        ) from e
+    return nib, np, plt
+
+
+def nii_stem(path):
+    name = path.name
+    lower = name.lower()
+    if lower.endswith('.nii.gz'):
+        return name[:-7]
+    if lower.endswith('.nii'):
+        return name[:-4]
+    return path.stem
+
+
+def list_nifti(folder):
+    return sorted(
+        p for p in folder.iterdir()
+        if p.is_file() and p.name.lower().endswith(('.nii', '.nii.gz'))
+    ) if folder.is_dir() else []
+
+
+def choose_case(data_root, requested=None):
+    image_dir = data_root / 'US_images'
+    masks_root = data_root / 'US_masks'
+    image_files = list_nifti(image_dir)
+    if not image_files:
+        raise FileNotFoundError(f'Nenhum volume NIfTI em {image_dir}')
+
+    if requested:
+        wanted = Path(requested).name.lower()
+        wanted_stem = wanted[:-7] if wanted.endswith('.nii.gz') else (
+            wanted[:-4] if wanted.endswith('.nii') else wanted
+        )
+        candidates = [
+            p for p in image_files
+            if p.name.lower() == wanted
+            or nii_stem(p).lower() == wanted_stem
+            or nii_stem(p).lower().endswith(wanted_stem)
+        ]
+        if not candidates:
+            examples = ', '.join(nii_stem(p) for p in image_files[:12])
+            raise FileNotFoundError(
+                f'Caso {requested!r} não encontrado. Alguns IDs disponíveis: {examples}'
+            )
+    else:
+        candidates = image_files
+
+    for image_path in candidates:
+        names = [
+            masks_root / 'Annotator1' / image_path.name,
+            masks_root / 'Annotator2' / image_path.name,
+            masks_root / 'GT_estimated_masksUS' / image_path.name,
+        ]
+        if all(p.is_file() for p in names):
+            return image_path, names
+    raise FileNotFoundError(
+        'Não encontrei um volume US com as três máscaras. '
+        'Execute novamente o downloader para extrair Annotator1, Annotator2 e STAPLE.'
+    )
+
+
+def spatial_shape(nifti):
+    shape = tuple(int(v) for v in nifti.shape)
+    if len(shape) == 4 and shape[3] == 1:
+        return shape[:3]
+    if len(shape) != 3:
+        raise ValueError(f'Esperava volume 3D (ou 4D com canal 1), recebi {shape}')
+    return shape
+
+
+def slice_from_proxy(nifti, index, np):
+    if len(nifti.shape) == 4:
+        return np.asarray(nifti.dataobj[:, :, index, 0])
+    return np.asarray(nifti.dataobj[:, :, index])
+
+
+def view_example(data_root, requested=None, slice_index=None, modules=None):
+    nib, np, plt = modules or viewer_modules()
+    image_path, mask_paths = choose_case(data_root, requested)
+    image_nii = nib.load(str(image_path))
+    image_shape = spatial_shape(image_nii)
+
+    staple_nii = nib.load(str(mask_paths[2]))
+    if spatial_shape(staple_nii) != image_shape:
+        raise ValueError(
+            f'Volume e máscara STAPLE têm dimensões diferentes: '
+            f'{image_shape} x {spatial_shape(staple_nii)}'
+        )
+
+    if slice_index is None:
+        if len(staple_nii.shape) == 4:
+            staple_volume = np.asarray(staple_nii.dataobj[:, :, :, 0])
+        else:
+            staple_volume = np.asarray(staple_nii.dataobj)
+        areas = np.count_nonzero(staple_volume, axis=(0, 1))
+        if not areas.size or int(areas.max()) == 0:
+            raise ValueError('A máscara STAPLE selecionada não contém voxels do rim')
+        slice_index = int(areas.argmax())
+        del staple_volume, areas
+    if not 0 <= int(slice_index) < image_shape[2]:
+        raise ValueError(f'Índice de corte fora do eixo Z: {slice_index}; limite {image_shape[2]-1}')
+    slice_index = int(slice_index)
+
+    image_slice = slice_from_proxy(image_nii, slice_index, np)
+    masks = []
+    for mask_path in mask_paths:
+        mask_nii = nib.load(str(mask_path))
+        if spatial_shape(mask_nii) != image_shape:
+            raise ValueError(
+                f'Dimensões diferentes em {mask_path.name}: '
+                f'{spatial_shape(mask_nii)} x {image_shape}'
+            )
+        masks.append(slice_from_proxy(mask_nii, slice_index, np) > 0)
+
+    finite = image_slice[np.isfinite(image_slice)]
+    if finite.size:
+        vmin, vmax = np.percentile(finite, [1, 99])
+    else:
+        vmin, vmax = 0, 1
+    if not np.isfinite(vmin) or not np.isfinite(vmax) or vmax <= vmin:
+        vmin, vmax = float(np.nanmin(image_slice)), float(np.nanmax(image_slice) + 1)
+
+    colors = ['#22c55e', '#f59e0b', '#ef4444']
+    titles = ['Anotador 1', 'Anotador 2', 'STAPLE (referência combinada)']
+    fig, axes = plt.subplots(1, 4, figsize=(18, 5), constrained_layout=True)
+    axes[0].imshow(image_slice, cmap='gray', vmin=vmin, vmax=vmax, origin='lower')
+    axes[0].set_title('Ultrassom original')
+    for ax, mask, title, color in zip(axes[1:], masks, titles, colors):
+        ax.imshow(image_slice, cmap='gray', vmin=vmin, vmax=vmax, origin='lower')
+        rgba = np.zeros((*mask.shape, 4), dtype=np.float32)
+        rgba[..., 0] = int(color[1:3], 16) / 255
+        rgba[..., 1] = int(color[3:5], 16) / 255
+        rgba[..., 2] = int(color[5:7], 16) / 255
+        rgba[..., 3] = mask.astype(np.float32) * 0.28
+        ax.imshow(rgba, origin='lower')
+        if mask.any():
+            ax.contour(mask.astype(np.uint8), levels=[0.5], colors=[color], linewidths=1.4)
+        ax.set_title(title)
+    for ax in axes:
+        ax.axis('off')
+
+    case_id = nii_stem(image_path)
+    fig.suptitle(f'TRUSTED · {case_id} · corte Z {slice_index}')
+    preview_dir = ROOT / 'previews'
+    preview_dir.mkdir(parents=True, exist_ok=True)
+    safe_id = re.sub(r'[^A-Za-z0-9._-]+', '_', case_id)
+    preview_path = preview_dir / f'{safe_id}_z{slice_index:04d}_mascaras.png'
+    fig.savefig(preview_path, dpi=160, bbox_inches='tight')
+    print(f'Imagem: {image_path}')
+    for title, path in zip(titles, mask_paths):
+        print(f'{title}: {path}')
+    print(f'Prévia salva em: {preview_path}')
+    plt.show()
+    return preview_path
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--archive', type=Path, help='ZIP oficial ja obtido apos cumprir o termo de uso')
+    p.add_argument('--case', help='ID do volume US; sem opção, usa o primeiro caso completo')
+    p.add_argument('--slice', type=int, help='Corte no eixo Z; sem opção, escolhe o de maior área STAPLE')
+    p.add_argument('--no-view', action='store_true', help='Baixa/extrai sem abrir a janela de visualização')
     args = p.parse_args()
-    print('TRUSTED: termo de uso assinado e enviado antes de obter/utilizar os dados.')
+    viewer = None if args.no_view else viewer_modules()
+    print('TRUSTED: prossiga somente se já assinou e enviou o termo de uso dos autores.')
     print(IRCAD, PAGE, sep='\n')
     if input('Ja cumpriu o termo de uso dos autores? Digite AUTORIZADO: ').strip() != 'AUTORIZADO':
         print('Nenhum download iniciado. Consulte os autores para obter o termo.')
@@ -215,8 +392,11 @@ def main():
             archive = checked_download(session, spec, ROOT / 'archives')
     entries = extract(archive, ROOT / 'data')
     save_json(ROOT / 'download_manifest.json', dict(record=PAGE, publisher_verified=spec is not None,
-        publisher=spec, archive_sha256=digest(archive), extracted=entries, scope='US images + STAPLE consensus masks'))
+        publisher=spec, archive_sha256=digest(archive), extracted=entries,
+        scope='US images + Annotator1 + Annotator2 + STAPLE masks'))
     print('Manifesto:', ROOT / 'download_manifest.json')
+    if viewer is not None:
+        view_example(ROOT / 'data', requested=args.case, slice_index=args.slice, modules=viewer)
 
 
 if __name__ == '__main__':
