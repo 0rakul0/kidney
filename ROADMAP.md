@@ -1,6 +1,6 @@
 # Roadmap científico e técnico — AC-MoE renal
 
-Atualização: 28/12/2026. Documento central de acompanhamento; preservar experimentos anteriores e suas versões.
+Atualização: 01/01/2027. Documento central de acompanhamento; preservar experimentos anteriores e suas versões.
 
 ## Norte científico
 
@@ -96,3 +96,7 @@ P2 → P3: benchmark independente com resultados reproduzíveis e análise de er
 P3: caracterização quantitativa com validade metodológica e limites clínicos explícitos.
 
 **Próxima tarefa concreta:** completar a auditoria R1–R7 e as verificações do registro (erro dos marcos, extrapolação e TPS opcional) antes de expandir o piloto e retreinar.
+
+## G11 — Percepção espectral (01/01/2027)
+
+Integração inicial de Wiener/FFT experimental nas duas telas, sliders dinâmicos e quatro canais opcionais no G7Wide. Preservar originais. G10 permanece anatomia independente. Próximos passos: auditar artefatos, construir treinador independente e testar G11a–f com anotações próprias aprovadas. [Protocolo e referências](docs/wiki/g11-percepcao-espectral.md).

@@ -288,3 +288,7 @@ Execute na raiz do repositorio:
 Diretorio padrao: `artigo/artigo_base/figures/geradas/`. Argumentos opcionais: `--manifest`, `--database`, `--output-dir` e `--model` (`unet` ou `deeplab`). Nao ha selecao arbitraria de "melhor caso": a revisao e escolhida pelo ID/revisor real. A aprovacao registrada e incluida na proveniencia e nao e interpretada automaticamente como validacao clinica.
 
 **Limites:** a versao automatica cobre `revisao` e `multiclasse`. As figuras `rois` e `casos` continuam acessiveis pelo gerador base com mascaras explicitamente fornecidas; nenhuma selecao automatica de ROI ou referencial manual foi suposta. Um caminho ausente ou uma mascara inconsistente interrompe a geracao em vez de fabricar resultado.
+
+## Percepção espectral G11
+
+Ative **Percepção espectral · Wiener (FFT)** na tela principal ou anatomia independente. Ajuste intensidade, sigma da PSF hipotética e regularização K. A visualização não muda arquivos, máscaras ou medidas de brilho. [Protocolo e referências](../docs/wiki/g11-percepcao-espectral.md).

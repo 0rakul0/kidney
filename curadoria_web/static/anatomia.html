@@ -33,9 +33,19 @@
 <p class="anatomy-hint">Registro inicial afim por três correspondências. A licença e a origem são metadados declarados pelo pesquisador; confirme os direitos de uso da referência.</p></div>
 </div>
 </section>
+<section class="spectral-panel" aria-label="Wiener experimental">
+<strong>Percepção espectral · Wiener (FFT)</strong>
+<label><input id="spectral-enabled" type="checkbox"> Ativar visualização auxiliar</label>
+<label>Intensidade <input id="spectral-strength" type="range" min="0" max="100" value="50" step="1"> <output id="spectral-strength-value">50%</output></label>
+<label>PSF estimada (σ, px) <input id="spectral-sigma" type="range" min="0.3" max="3" value="1" step="0.1"> <output id="spectral-sigma-value">1.0</output></label>
+<label>Regularização K <input id="spectral-k" type="range" min="-3" max="-0.7" value="-1.7" step="0.1"> <output id="spectral-k-value">0.0200</output></label>
+<button id="spectral-reset" type="button">Desativar Wiener</button>
+<small id="spectral-status" role="status" aria-live="polite">Desativado. PSF hipotética: pode gerar artefatos. Não usar para medir ecogenicidade.</small>
+</section>
 <div class="anatomy-views">
 <div class="anatomy-view"><h3>Original · edição</h3><canvas id="original"></canvas></div>
 <div class="anatomy-view"><h3>CLAHE · inspeção sincronizada</h3><canvas id="clahe"></canvas></div>
+<div class="anatomy-view"><h3>Wiener · auxiliar (PSF estimada)</h3><canvas id="wiener"></canvas></div>
 <div class="anatomy-view"><h3>Gradientes · auxílio visual</h3><canvas id="edges"></canvas></div>
 <div class="anatomy-view"><h3>Detalhe · cursor (4×)</h3><canvas id="detail"></canvas></div>
 </div>
@@ -51,4 +61,4 @@
 <label>Observações e incertezas<textarea id="notes" rows="4"></textarea></label>
 <p class="anatomy-hint">Não force pirâmides ou Bertin invisíveis. Use parênquima não resolvido quando justificável; áreas internas sem marcação permanecem desconhecidas.</p>
 <div class="anatomy-buttons"><button id="save">Salvar rascunho</button><button id="approve">Revisão de pesquisa</button></div><p id="status"></p><p class="anatomy-hint">A revisão de pesquisa não equivale a validação clínica. Somente revisões explícitas e geometricamente válidas podem ser exportadas.</p></aside>
-</main><script src="/anatomia.js" defer></script></body></html>
+</main><script src="/spectral.js" defer></script><script src="/anatomia.js?v=g11" defer></script></body></html>

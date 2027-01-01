@@ -21,7 +21,7 @@ class G7WideFamily(nn.Module):
 
     def __init__(self, base, width=96, channels=16):
         super().__init__()
-        if width not in (64, 96, 128) or channels not in (9, 16):
+        if width not in (64, 96, 128) or channels not in (9, 16, 20):
             raise ValueError("Unsupported width/channels")
         self.base = base.requires_grad_(False).eval()
         self.width = width

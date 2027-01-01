@@ -20,6 +20,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from src.segmentation.experiments import g10_independent as g
+from src.segmentation.spectral import wiener_preview, parameters_from_query
 
 class AnatomyWorkspace:
     def __init__(self,root):
@@ -177,11 +178,13 @@ class AnatomyWorkspace:
                 other.unlink()
             return self.item(key)
 
-    def media(self,key,view):
+    def media(self,key,view,query=None):
         r=self.record(key)
         img=self.image(r)
         if view=="clahe":
             img=cv2.createCLAHE(clipLimit=2.,tileGridSize=(8,8)).apply(img)
+        elif view=="wiener":
+            img=wiener_preview(img,*parameters_from_query(query or {}))
         elif view=="edges":
             # Local image gradients only, NOT verified anatomical interfaces.
             dx=cv2.Sobel(img,cv2.CV_32F,1,0,ksize=3)
@@ -369,7 +372,7 @@ class AnatomyWorkspace:
             handler.send_json(self.item(unquote(parts[4])))
             return
         if len(parts)==5 and parts[3]=="media":
-            body=self.media(unquote(parts[4]),query.get("view",["original"])[0])
+            body=self.media(unquote(parts[4]),query.get("view",["original"])[0],query)
             handler.send_response(200)
             handler.send_header("Content-Type","image/png")
             handler.send_header("Content-Length",str(len(body)))

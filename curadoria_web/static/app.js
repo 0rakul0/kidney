@@ -86,10 +86,36 @@ function viewMode() {
   if (clahe) return "clahe";
   return "original";
 }
-function updateBaseImage() {
-  if (!state.imageUrl) return;
-  const params = query({ view: viewMode(), v: Date.now() });
-  $("base-image").src = `${state.imageUrl}?${params}`;
+let spectralGeneration=0;
+const spectral=bindSpectralControls((p,request)=>{
+  ++spectralGeneration;
+  if(request)updateBaseImage();
+  else {
+    if(state.imageUrl)$("base-image").src=state.imageUrl+"?view=original";
+    spectral.status("Ajustando…");
+  }
+});
+function updateBaseImage(){
+  const token=++spectralGeneration,p=spectral.read();
+  $("toggle-superres").disabled=p.enabled;
+  $("toggle-clahe-view").disabled=p.enabled;
+  if(!state.imageUrl)return;
+  const url=state.imageUrl,mode=p.enabled?"original":viewMode();
+  $("base-image").src=url+"?"+query({view:mode,v:Date.now()});
+  if(!p.enabled||p.strength===0){
+    spectral.status(p.enabled?"Original · sem restauração.":"Desativado · ecogenicidade no original.");return;
+  }
+  spectral.status("Processando Wiener…");
+  const im=new Image();
+  im.onload=()=>{
+    if(token!==spectralGeneration||state.imageUrl!==url)return;
+    $("base-image").src=im.src;
+    spectral.status("Wiener experimental · ecogenicidade calculada no original.");
+  };
+  im.onerror=()=>{
+    if(token===spectralGeneration&&state.imageUrl===url)spectral.status("Falha no Wiener; exibindo original.");
+  };
+  im.src=url+"?"+spectralParams(p);
 }
 async function loadMeta() {
   const meta = await request(`/api/meta?${query({ reviewer: reviewer() })}`);

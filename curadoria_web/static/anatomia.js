@@ -5,7 +5,7 @@ const layers={
  bertin:["Colunas de Bertin","#2563eb"],pyramids:["Pirâmides medulares","#eab308"],
  cec:["CEC","#f97316"],parenchyma_unresolved:["Parênquima não resolvido","#a855f7"],
  cortex_unspecified:["Córtex sem subtipo","#16a34a"]};
-const views=["original","clahe","edges","detail"];
+const views=["original","clahe","edges","wiener","detail"];
 let items=[],index=-1,rec=null,ann=null,revision="",images={},dirty=false,mode="draw",points=[],editing=null,drag=null,orientation=[],center=[0,0],cursor=[0,0],loadToken=0,busy=false;
 let atlasMeta=null,atlasImage=null,atlasRegistration=null,atlasPoints={},atlasPick=null,atlasDirty=false,atlasPreviewBounds=null;
 const atlasRoles={contour:"Contorno renal",pole_1:"Polo 1",pole_2:"Polo 2",hilum_cec:"Hilo / CEC"};
@@ -132,6 +132,32 @@ $("atlas-save").onclick=async()=>{
 $("atlas-reset").onclick=()=>{setAtlasTransform({});atlasDirty=true;draw();};
 for(const id of ["atlas-scale","atlas-rotation","atlas-dx","atlas-dy","atlas-opacity"]){$(id).addEventListener("input",()=>{atlasDirty=true;draw();});}
 
+let spectralToken=0;
+const spectral=bindSpectralControls((p,request)=>{
+  ++spectralToken;
+  if(!rec)return;
+  images.wiener=images.original;draw();
+  if(!request){spectral.status("Ajustando…");return;}
+  refreshSpectral(p);
+});
+async function refreshSpectral(p=spectral.read()){
+  const token=++spectralToken;
+  if(!rec)return;
+  const key=rec.id;
+  if(!p.enabled||p.strength===0){
+    images.wiener=images.original;draw();spectral.status("Original · sem restauração.");return;
+  }
+  spectral.status("Processando Wiener…");
+  try{
+    const im=await loadImage("/api/anatomy/media/"+encodeURIComponent(key)+"?"+spectralParams(p));
+    if(token!==spectralToken||rec?.id!==key)return;
+    images.wiener=im;draw();
+    spectral.status("Experimental · confirme no original. Não usar para ecogenicidade.");
+  }catch(e){
+    if(token!==spectralToken||rec?.id!==key)return;
+    images.wiener=images.original;draw();spectral.status("Falha no Wiener; exibindo original.");
+  }
+}
 function loadImage(url){return new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(new Error("Falha ao carregar imagem"));im.src=url;});}
 async function openCase(i){
  if(busy||i<0||i>=items.length)return;
@@ -141,9 +167,9 @@ async function openCase(i){
  const loaded=await Promise.all(["original","clahe","edges"].map(v=>loadImage("/api/anatomy/media/"+key+"?view="+v)));
  const regData=atlasMeta?.available?await api("/api/anatomy/atlas/registration/"+key):{registration:null};
  if(token!==loadToken)return;
- index=i;rec=data.record;ann=data.annotation;ann.orientations=ann.orientations||[];revision=data.revision;images={original:loaded[0],clahe:loaded[1],edges:loaded[2]};
+ index=i;rec=data.record;ann=data.annotation;ann.orientations=ann.orientations||[];revision=data.revision;images={original:loaded[0],clahe:loaded[1],edges:loaded[2],wiener:loaded[0]};
  atlasRegistration=regData.registration;atlasPoints=atlasRegistration?JSON.parse(JSON.stringify(atlasRegistration.points)):{};atlasDirty=false;setAtlasTransform(atlasRegistration?.transform||{});refreshAtlasPoints();
- center=[rec.width/2,rec.height/2];cursor=center.slice();$("zoom").value=1;$("notes").value=ann.notes||"";$("reviewer").value=ann.reviewer||localStorage.getItem(reviewerKey)||$("reviewer").value;$("case-name").textContent=rec.filename;$("status").textContent=ann.status;dirty=false;finishEdit();refreshPolygons();drawQueue();draw();msg("Caso carregado. Propostas não são referências clínicas.");
+ center=[rec.width/2,rec.height/2];cursor=center.slice();$("zoom").value=1;$("notes").value=ann.notes||"";$("reviewer").value=ann.reviewer||localStorage.getItem(reviewerKey)||$("reviewer").value;$("case-name").textContent=rec.filename;$("status").textContent=ann.status;dirty=false;finishEdit();refreshPolygons();drawQueue();draw();refreshSpectral();msg("Caso carregado. Propostas não são referências clínicas.");
  }catch(e){msg(e.message,true);}finally{busy=false;}
 }
 async function save(approve){

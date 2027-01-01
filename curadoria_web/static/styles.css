@@ -413,3 +413,9 @@ body.assistant-focus-open { overflow: hidden; }
   .right { grid-column: 1 / -1; }
   .viewer { min-height: 620px; }
 }
+
+.spectral-panel{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:10px 0;padding:10px;border:1px solid #64748b80;border-radius:8px}
+.spectral-panel strong,.spectral-panel small{flex-basis:100%}
+.spectral-panel label{display:flex;align-items:center;gap:6px;font-size:12px;flex-wrap:wrap;margin:0}
+.spectral-panel input[type=range]{width:100px}
+.spectral-panel output{font-variant-numeric:tabular-nums;min-width:4ch}

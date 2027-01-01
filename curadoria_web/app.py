@@ -29,6 +29,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 from inference import InferenceService
 from assistant import AssistantAuthorizationError, AssistantService
 from anatomy_workspace import AnatomyWorkspace
+from src.segmentation.spectral import wiener_preview, parameters_from_query
 
 
 PROJECT_ROOT = Path(os.environ.get("CURATORIA_DATA_ROOT", Path(__file__).resolve().parents[1]))
@@ -1594,7 +1595,7 @@ class CurationStore:
         target.write_bytes(output.getvalue())
         return output.getvalue()
 
-    def transformed_image_bytes(self, image_id, view_mode="original"):
+    def transformed_image_bytes(self, image_id, view_mode="original", spectral_query=None):
         image_path = self.source_file(image_id, "image")
         if image_path is None:
             return None
@@ -1603,6 +1604,8 @@ class CurationStore:
         image = cv2.imread(str(image_path), cv2.IMREAD_GRAYSCALE)
         if image is None:
             return None
+        if view_mode == "wiener":
+            image = wiener_preview(image, *parameters_from_query(spectral_query or {}))
         if view_mode in {"superres", "superres_clahe"}:
             height, width = image.shape[:2]
             image = cv2.resize(image, (width * 2, height * 2), interpolation=cv2.INTER_LANCZOS4)
@@ -1740,9 +1743,9 @@ class CurationHandler(BaseHTTPRequestHandler):
                     return
                 if kind == "image":
                     view_mode = query.get("view", ["original"])[0].strip() or "original"
-                    if view_mode not in {"original", "clahe", "superres", "superres_clahe"}:
+                    if view_mode not in {"original", "clahe", "superres", "superres_clahe", "wiener"}:
                         raise ValueError("Modo de visualizacao invalido.")
-                    body = self.store.transformed_image_bytes(image_id, view_mode)
+                    body = self.store.transformed_image_bytes(image_id, view_mode, query)
                     if body is None:
                         self.send_json({"error": "Imagem nao encontrada."}, HTTPStatus.NOT_FOUND)
                     else:
